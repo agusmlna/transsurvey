@@ -43,10 +43,16 @@ class CsatInvitationService
     /**
      * @param  array{ticket_id: string, ticket_status?: string, channel?: string}  $ticket
      * @param  array{name?: string, email?: string, wa?: string}  $customer
+     * @param  array{id?: string, name?: string, email?: string}  $agent
      * @return array{outcome: string, invitation: Invitation}
      */
-    public function send(Workspace $workspace, array $ticket, array $customer, Survey $template): array
-    {
+    public function send(
+        Workspace $workspace,
+        array $ticket,
+        array $customer,
+        Survey $template,
+        array $agent = [],
+    ): array {
         // Jalur ini selalu menghasilkan email CSAT. Tolak lebih awal supaya
         // undangan tidak dibiarkan tanpa delivery saat SMTP CSAT belum diisi.
         if (! CsatMail::isReady()) {
@@ -56,6 +62,7 @@ class CsatInvitationService
         }
 
         [$ticketId, $customerEmail, $customerName, $customerWa] = $this->recipient($ticket, $customer);
+        $agent = $this->normalizedAgent($agent);
 
         $client = $this->client($workspace, $customerName, $customerEmail, $customerWa);
 
@@ -91,6 +98,9 @@ class CsatInvitationService
                 'ticket_id' => $ticketId,
                 'ticket_status' => (string) ($ticket['ticket_status'] ?? ''),
                 'channel' => (string) ($ticket['channel'] ?? ''),
+                'agent_id' => $agent['id'] !== '' ? $agent['id'] : null,
+                'agent_name' => $agent['name'] !== '' ? $agent['name'] : null,
+                'agent_email' => $agent['email'] !== '' ? $agent['email'] : null,
                 'token' => $token,
                 'token_hash' => hash('sha256', $token),
                 'recipient_name' => $customerName,
@@ -103,6 +113,9 @@ class CsatInvitationService
                 'survey_id' => $template->id,
                 'ticket_status' => (string) ($ticket['ticket_status'] ?? ''),
                 'channel' => (string) ($ticket['channel'] ?? ''),
+                'agent_id' => $agent['id'] !== '' ? $agent['id'] : null,
+                'agent_name' => $agent['name'] !== '' ? $agent['name'] : null,
+                'agent_email' => $agent['email'] !== '' ? $agent['email'] : null,
                 'recipient_name' => $customerName,
                 'recipient_email' => $customerEmail,
             ]);
@@ -130,11 +143,18 @@ class CsatInvitationService
      *
      * @param  array{ticket_id: string, ticket_status?: string, channel?: string}  $ticket
      * @param  array{name?: string, email?: string, wa?: string}  $customer
+     * @param  array{id?: string, name?: string, email?: string}  $agent
      * @return array{invitation: Invitation, created: bool, completed: bool}
      */
-    public function issueLink(Workspace $workspace, array $ticket, array $customer, Survey $template): array
-    {
+    public function issueLink(
+        Workspace $workspace,
+        array $ticket,
+        array $customer,
+        Survey $template,
+        array $agent = [],
+    ): array {
         [$ticketId, $customerEmail, $customerName, $customerWa] = $this->recipient($ticket, $customer, false);
+        $agent = $this->normalizedAgent($agent);
 
         $invitation = Invitation::withoutGlobalScopes()
             ->where('workspace_id', $workspace->id)
@@ -160,6 +180,9 @@ class CsatInvitationService
                 'ticket_id' => $ticketId,
                 'ticket_status' => (string) ($ticket['ticket_status'] ?? ''),
                 'channel' => (string) ($ticket['channel'] ?? ''),
+                'agent_id' => $agent['id'] !== '' ? $agent['id'] : null,
+                'agent_name' => $agent['name'] !== '' ? $agent['name'] : null,
+                'agent_email' => $agent['email'] !== '' ? $agent['email'] : null,
                 'token' => $token,
                 'token_hash' => hash('sha256', $token),
                 'recipient_name' => $customerName,
@@ -173,6 +196,9 @@ class CsatInvitationService
                 'survey_id' => $template->id,
                 'ticket_status' => (string) ($ticket['ticket_status'] ?? ''),
                 'channel' => (string) ($ticket['channel'] ?? ''),
+                'agent_id' => $agent['id'] !== '' ? $agent['id'] : null,
+                'agent_name' => $agent['name'] !== '' ? $agent['name'] : null,
+                'agent_email' => $agent['email'] !== '' ? $agent['email'] : null,
                 'recipient_name' => $customerName,
                 'recipient_email' => $customerEmail !== '' ? $customerEmail : null,
             ]);
@@ -203,6 +229,7 @@ class CsatInvitationService
      *
      * @param  array{ticket_id: string, ticket_status?: string, channel?: string}  $ticket
      * @param  array{name?: string, email?: string, wa?: string}  $customer
+     * @param  array{id?: string, name?: string, email?: string}  $agent
      * @return array{outcome: string, invitation: Invitation, delivery: WhatsAppDelivery|null, reason: string}
      */
     public function prepareWhatsApp(
@@ -212,6 +239,7 @@ class CsatInvitationService
         Survey $template,
         string $senderNumber,
         string $templateId,
+        array $agent = [],
     ): array {
         [$ticketId, , , $customerWa] = $this->recipient($ticket, $customer, false);
 
@@ -243,7 +271,7 @@ class CsatInvitationService
             return ['outcome' => self::OUTCOME_ALREADY_SENT, 'invitation' => $invitation, 'delivery' => null, 'reason' => 'email_pending'];
         }
 
-        $issued = $this->issueLink($workspace, $ticket, $customer, $template);
+        $issued = $this->issueLink($workspace, $ticket, $customer, $template, $agent);
         $invitation = $issued['invitation'];
 
         if ($issued['completed']) {
@@ -340,6 +368,22 @@ class CsatInvitationService
         return $invitation->deliveries()
             ->where('status', 'pending')
             ->exists();
+    }
+
+    /**
+     * Agent penangani tiket. Kolom kosong disimpan sebagai null supaya tabel
+     * tidak mengandung string kosong yang tidak bermakna.
+     *
+     * @param  array{id?: string, name?: string, email?: string}  $agent
+     * @return array{id: string, name: string, email: string}
+     */
+    private function normalizedAgent(array $agent): array
+    {
+        return [
+            'id' => mb_substr(trim((string) ($agent['id'] ?? '')), 0, 191),
+            'name' => mb_substr(trim((string) ($agent['name'] ?? '')), 0, 255),
+            'email' => mb_strtolower(mb_substr(trim((string) ($agent['email'] ?? '')), 0, 255)),
+        ];
     }
 
     /**

@@ -42,6 +42,7 @@
             <tr>
                 <th>{{ __('Tiket') }}</th>
                 <th>{{ __('Customer') }}</th>
+                <th>{{ __('Agent') }}</th>
                 <th>{{ __('Template') }}</th>
                 <th>{{ __('Kanal') }}</th>
                 <th>{{ __('Status CSAT') }}</th>
@@ -61,6 +62,13 @@
                         <strong>{{ $invitation->recipient_name ?: ($invitation->client?->name ?: '—') }}</strong>
                         <small class="csat-template-desc">{{ $invitation->recipient_email ?: ($invitation->client?->email ?: '—') }}</small>
                     </td>
+                    <td>
+                        @php($agentName = trim((string) ($invitation->agent_name ?: ($invitation->agent_email ?: ($invitation->agent_id ?: '')))))
+                        {{ $agentName !== '' ? $agentName : '—' }}
+                        @if ($invitation->agent_email && $invitation->agent_name)
+                            <small class="csat-template-desc">{{ $invitation->agent_email }}</small>
+                        @endif
+                    </td>
                     <td>{{ $invitation->survey?->title ?: '—' }}</td>
                     <td>{{ $invitation->csatChannel() === 'whatsapp' ? __('WhatsApp') : __('Email') }}</td>
                     <td><span class="badge {{ $statusBadges[$status] ?? 'gray' }}">{{ $statusLabels[$status] ?? $status }}</span></td>
@@ -72,7 +80,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ $interactive ? 8 : 7 }}" class="rs-empty">{{ __('Belum ada undangan CSAT pada filter ini.') }}</td>
+                    <td colspan="{{ $interactive ? 9 : 8 }}" class="rs-empty">{{ __('Belum ada undangan CSAT pada filter ini.') }}</td>
                 </tr>
             @endforelse
         </tbody>

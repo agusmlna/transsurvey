@@ -43,8 +43,21 @@ class ResponseController
      */
     private function agent(Request $request, SurveyResponse $response): ?array
     {
+        $invitation = $response->invitation;
+        $stored = [
+            'id' => trim((string) ($invitation?->agent_id ?? '')),
+            'name' => trim((string) ($invitation?->agent_name ?? '')),
+            'email' => mb_strtolower(trim((string) ($invitation?->agent_email ?? ''))),
+        ];
+
+        if ($stored['id'] !== '' || $stored['name'] !== '' || $stored['email'] !== '') {
+            return $stored;
+        }
+
+        // Undangan lama belum punya kolom agent. Untuk itu, data dari sesi SSO
+        // tetap dipakai selama workspace dan tiketnya cocok.
         $context = CxpLaunchContext::get($request->session());
-        $ticketId = trim((string) ($response->invitation->ticket_id ?? ''));
+        $ticketId = trim((string) ($invitation?->ticket_id ?? ''));
 
         if (! is_array($context)
             || $ticketId === ''

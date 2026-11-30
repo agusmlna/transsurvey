@@ -1,6 +1,10 @@
 @forelse($rows as $r)
     <tr>
         <td><strong>{{ $r->client->name }}</strong><small>{{ $r->client->project }}</small></td>
+        <td>
+            @php($agentName = trim((string) ($r->invitation?->agent_name ?: ($r->invitation?->agent_email ?: ($r->invitation?->agent_id ?: '')))))
+            {{ $agentName !== '' ? $agentName : '—' }}
+        </td>
         <td>{{ $r->survey->title }}</td>
         <td data-order="{{ $r->score ?? -1 }}"><span
                 class="badge {{ $r->score !== null && $r->score < 3.5 ? 'amber' : 'green' }}">{{ $r->score === null ? '—' : number_format($r->score, 2) }}
@@ -64,6 +68,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="{{ $showAction ? 6 : 5 }}" class="empty">{{ __('Belum ada respons untuk filter ini.') }}</td>
+        <td colspan="{{ $showAction ? 7 : 6 }}" class="empty">{{ __('Belum ada respons untuk filter ini.') }}</td>
     </tr>
 @endforelse

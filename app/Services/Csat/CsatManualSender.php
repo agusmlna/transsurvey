@@ -27,10 +27,16 @@ class CsatManualSender
     /**
      * @param  array{ticket_id: string, ticket_status?: string, channel?: string}  $ticket
      * @param  array{name?: string, email?: string, wa?: string}  $customer
+     * @param  array{id?: string, name?: string, email?: string}  $agent
      * @return array{outcome: string, invitation: Invitation}
      */
-    public function whatsapp(Workspace $workspace, array $ticket, array $customer, Survey $template): array
-    {
+    public function whatsapp(
+        Workspace $workspace,
+        array $ticket,
+        array $customer,
+        Survey $template,
+        array $agent = [],
+    ): array {
         $wa = WhatsAppNumber::normalize((string) ($customer['wa'] ?? ''));
 
         if ($wa === '' || ! WhatsAppNumber::isValid($wa)) {
@@ -63,6 +69,7 @@ class CsatManualSender
             $template,
             trim((string) ($account['number'] ?? '')),
             $templateId,
+            $agent,
         );
 
         $invitation = $prepared['invitation'];

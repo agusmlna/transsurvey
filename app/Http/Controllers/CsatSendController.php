@@ -71,6 +71,7 @@ class CsatSendController
     {
         $workspace = $this->workspace();
         $context = $this->context($request, $workspace);
+        $agent = $this->agent($context);
 
         $data = $request->validate([
             'ticket_id' => ['nullable', 'string', 'max:120'],
@@ -143,8 +144,8 @@ class CsatSendController
         ];
 
         $result = $channel === 'whatsapp'
-            ? $manualSender->whatsapp($workspace, $ticket, $customer, $template)
-            : $invitations->send($workspace, $ticket, $customer, $template);
+            ? $manualSender->whatsapp($workspace, $ticket, $customer, $template, $agent)
+            : $invitations->send($workspace, $ticket, $customer, $template, $agent);
 
         if ($result['outcome'] === CsatInvitationService::OUTCOME_COMPLETED) {
             throw ValidationException::withMessages([
@@ -167,6 +168,18 @@ class CsatSendController
             'csat_link' => $result['invitation']->surveyUrl(),
             'csat_ticket' => $ticketId,
         ]);
+    }
+
+    /**
+     * @return array{id: string, name: string, email: string}
+     */
+    private function agent(?array $context): array
+    {
+        return [
+            'id' => (string) data_get($context, 'ticket.agent.id', ''),
+            'name' => (string) data_get($context, 'ticket.agent.name', ''),
+            'email' => (string) data_get($context, 'ticket.agent.email', ''),
+        ];
     }
 
     private function context(Request $request, Workspace $workspace): ?array
