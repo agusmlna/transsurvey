@@ -90,6 +90,18 @@ class CxpAccountProvisioner
                     'status' => $identity['ticket_status'],
                     'channel' => $identity['channel'],
                 ];
+
+                // Agent penangani dari TransCXP ditampilkan di halaman Kirim
+                // CSAT dan detail hasil. Datanya opsional dan tidak mengubah
+                // aturan identitas tiket/customer.
+                if ($identity['agent_id'] !== '' || $identity['agent_name'] !== '' || $identity['agent_email'] !== '') {
+                    $context['ticket']['agent'] = [
+                        'id' => $identity['agent_id'],
+                        'name' => $identity['agent_name'],
+                        'email' => $identity['agent_email'],
+                    ];
+                }
+
                 $context['customer'] = [
                     'id' => $identity['customer_id'],
                     'name' => $identity['customer_name'],
@@ -139,6 +151,7 @@ class CxpAccountProvisioner
         $customerEmail = mb_strtolower($this->claim($payload, 'customer.email', 255));
         $customerName = $this->claim($payload, 'customer.name', 255) ?: $customerEmail;
         $customerWa = $this->whatsapp($payload);
+        $agent = $this->agent($payload);
 
         // Identitas customer: email, nomor WA, atau minimal nama. Name-only
         // diterima khusus untuk tautan manual; jalur email tetap butuh email.
@@ -185,7 +198,52 @@ class CxpAccountProvisioner
             'customer_email' => $customerEmail,
             'customer_name' => $customerName,
             'customer_wa' => $customerWa,
+            'agent_id' => $agent['id'],
+            'agent_name' => $agent['name'],
+            'agent_email' => $agent['email'],
         ];
+    }
+
+    /**
+     * Agent penangani tiket dari TransCXP. Bentuk utama adalah
+     * `ticket.agent.id|name|email`; bentuk datar `ticket.agent_*` juga
+     * diterima karena beberapa sumber data memakai nama itu.
+     *
+     * @return array{id: string, name: string, email: string}
+     */
+    private function agent(array $payload): array
+    {
+        $email = mb_strtolower($this->firstClaim($payload, ['ticket.agent.email', 'ticket.agent_email'], 255));
+
+        if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw CxpSsoException::invalid(
+                'invalid_claim',
+                __('Data agent pada tiket tidak valid.'),
+                ['claim' => 'ticket.agent.email']
+            );
+        }
+
+        return [
+            'id' => $this->firstClaim($payload, ['ticket.agent.id', 'ticket.agent_id'], 191),
+            'name' => $this->firstClaim($payload, ['ticket.agent.name', 'ticket.agent_name'], 255),
+            'email' => $email,
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $paths
+     */
+    private function firstClaim(array $payload, array $paths, int $max): string
+    {
+        foreach ($paths as $path) {
+            $value = $this->claim($payload, $path, $max);
+
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        return '';
     }
 
     /**

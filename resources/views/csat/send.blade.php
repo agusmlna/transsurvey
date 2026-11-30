@@ -61,6 +61,17 @@
                     <dt>{{ __('Status tiket') }}</dt>
                     <dd>{{ $prefill['ticket_status'] ?: __('Tidak disebutkan') }}</dd>
                 </div>
+                @if ($prefill['agent_id'] !== '' || $prefill['agent_name'] !== '' || $prefill['agent_email'] !== '')
+                    <div>
+                        <dt>{{ __('Agent TransCXP') }}</dt>
+                        <dd>
+                            {{ $prefill['agent_name'] !== '' ? $prefill['agent_name'] : ($prefill['agent_email'] !== '' ? $prefill['agent_email'] : $prefill['agent_id']) }}
+                            @if ($prefill['agent_email'] !== '' && $prefill['agent_name'] !== '')
+                                <small class="csat-template-desc">{{ $prefill['agent_email'] }}</small>
+                            @endif
+                        </dd>
+                    </div>
+                @endif
                 <div>
                     <dt>{{ __('Customer') }}</dt>
                     <dd>{{ $prefill['customer_name'] ?: ($prefill['customer_email'] ?: '—') }}</dd>

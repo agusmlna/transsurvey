@@ -399,6 +399,9 @@ TransSurvey dengan penanda `CXP SSO rejected`.
 | `ticket.id` | Tidak | Maksimal 100 karakter. |
 | `ticket.status` | Tidak | Maksimal 100 karakter. Sebaiknya string enum. |
 | `ticket.channel` | Tidak | Maksimal 100 karakter. Sebaiknya string enum. |
+| `ticket.agent.id` | Tidak | Maksimal 191 karakter. ID agent di TransCXP. |
+| `ticket.agent.name` | Tidak | Maksimal 255 karakter. Tampil di Kirim CSAT & detail hasil. |
+| `ticket.agent.email` | Tidak | Maksimal 255 karakter; harus email valid bila diisi. |
 | `customer.id` | Tidak | Maksimal 191 karakter. |
 | `customer.email` | Tidak | Wajib bila `ticket` dikirim; email valid. |
 | `customer.wa` | Tidak | Maksimal 30 karakter; nomor WhatsApp dinormalkan ke format `62...`. |
@@ -416,6 +419,9 @@ Aturan tambahan:
 - Jangan mengirim array tiket berisi lebih dari satu elemen.
 - `customer.wa` opsional; kalau diisi, nomornya disimpan untuk kebutuhan
   broadcast CSAT.
+- `ticket.agent.*` opsional dan tidak memengaruhi validasi tiket/customer.
+  Bentuk datar `ticket.agent_id`, `ticket.agent_name`, `ticket.agent_email`
+  juga diterima.
 - String tidak boleh memuat karakter kontrol.
 
 ---

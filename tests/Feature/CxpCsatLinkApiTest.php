@@ -101,6 +101,21 @@ class CxpCsatLinkApiTest extends TestCase
         return $this->postJson('/api/cxp/csat-links', $payload, $headers);
     }
 
+    public function test_agent_field_is_accepted_and_validated(): void
+    {
+        $this->requestLink($this->payload([
+            'ticket' => [
+                'agent' => ['id' => 'A-42', 'name' => 'Rina', 'email' => 'RINA@Example.test'],
+            ],
+        ]))->assertCreated();
+
+        $this->requestLink($this->payload([
+            'ticket' => [
+                'agent' => ['email' => 'bukan-email'],
+            ],
+        ]))->assertStatus(422)->assertJsonPath('reason', 'invalid_claim');
+    }
+
     public function test_link_is_issued_without_sending_email(): void
     {
         $response = $this->requestLink($this->payload());
