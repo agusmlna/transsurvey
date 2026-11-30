@@ -216,6 +216,7 @@
                     <tr>
                         <th>{{ __('Tiket') }}</th>
                         <th>{{ __('Customer') }}</th>
+                        <th>{{ __('Agent') }}</th>
                         <th>{{ __('Template') }}</th>
                         <th>{{ __('Kanal') }}</th>
                         <th>{{ __('Status') }}</th>
@@ -261,6 +262,10 @@
                                 <strong>{{ $item->recipient_name }}</strong>
                                 <small class="csat-template-desc">{{ $item->recipient_email ?: ($item->client?->wa ?: '—') }}</small>
                             </td>
+                            <td>
+                                @php($agentName = trim((string) ($item->agent_name ?: ($item->agent_email ?: ($item->agent_id ?: '')))))
+                                {{ $agentName !== '' ? $agentName : '—' }}
+                            </td>
                             <td>{{ $item->survey?->title }}</td>
                             <td>{{ $isWa ? __('WhatsApp') : __('Email') }}</td>
                             <td>
@@ -279,7 +284,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="empty">
+                            <td colspan="9" class="empty">
                                 <strong>{{ __('Belum ada pengiriman CSAT.') }}</strong>
                                 <p>{{ __('Pengiriman akan muncul di sini setelah email/WhatsApp CSAT dikirim atau tautan manual dibuat.') }}</p>
                             </td>

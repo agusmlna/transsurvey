@@ -453,6 +453,11 @@ class SendCsatFromCxp extends Command
                 'channel' => $channel,
             ];
             $customer = ['name' => $name, 'email' => $email, 'wa' => $wa];
+            $agent = [
+                'id' => $this->value($row, ['agent.id', 'agent_id', 'assignee.id']),
+                'name' => $this->value($row, ['agent.name', 'agent_name', 'assignee.name', 'handled_by']),
+                'email' => mb_strtolower($this->value($row, ['agent.email', 'agent_email', 'assignee.email'])),
+            ];
 
             if ($route['channel'] === CsatChannelRouter::CHANNEL_WHATSAPP) {
                 $outcome = $this->sendWhatsApp(
@@ -465,6 +470,7 @@ class SendCsatFromCxp extends Command
                     $template,
                     $route,
                     $counts,
+                    $agent,
                 );
 
                 if ($outcome === 'remember') {
@@ -485,7 +491,7 @@ class SendCsatFromCxp extends Command
             }
 
             try {
-                $result = $invitations->send($workspace, $ticket, $customer, $template);
+                $result = $invitations->send($workspace, $ticket, $customer, $template, $agent);
 
                 if (in_array($result['outcome'], [
                     CsatInvitationService::OUTCOME_CREATED,
@@ -532,6 +538,7 @@ class SendCsatFromCxp extends Command
      * @param  array{name?: string, email?: string, wa?: string}  $customer
      * @param  array{channel: string, reason: string, account: array<string, mixed>|null, number: string}  $route number di sini = nomor PENERIMA
      * @param  array<string, int>  $counts
+     * @param  array{id?: string, name?: string, email?: string}  $agent
      * @return string "remember" bila tiket harus masuk snapshot
      */
     private function sendWhatsApp(
@@ -544,6 +551,7 @@ class SendCsatFromCxp extends Command
         Survey $template,
         array $route,
         array &$counts,
+        array $agent = [],
     ): string {
         $account = $route['account'];
         $senderAuditNumber = is_array($account) ? (string) ($account['number'] ?? '') : '';
@@ -563,6 +571,7 @@ class SendCsatFromCxp extends Command
                 $template,
                 $senderAuditNumber,
                 $waTemplate->templateId($workspace),
+                $agent,
             );
 
             if (in_array($prepared['outcome'], [
@@ -618,7 +627,7 @@ class SendCsatFromCxp extends Command
             // cadangan supaya customer tetap menerima tautan.
             if (($customer['email'] ?? '') !== '') {
                 try {
-                    $result = $invitations->send($workspace, $ticket, $customer, $template);
+                    $result = $invitations->send($workspace, $ticket, $customer, $template, $agent);
                     if (in_array($result['outcome'], [
                         CsatInvitationService::OUTCOME_CREATED,
                         CsatInvitationService::OUTCOME_QUEUED,

@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\{Client, Survey, User, SurveyResponse};
+use App\Models\{Client, Invitation, Survey, User, SurveyResponse};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,7 +71,7 @@ class DataTableService
         ][$table];
         $relations = [
             'invitations' => ['client' => ['name', 'project'], 'survey' => ['title']],
-            'responses' => ['client' => ['name', 'project'], 'survey' => ['title'], 'answers' => ['comment', 'question_text', 'category']],
+            'responses' => ['client' => ['name', 'project'], 'invitation' => ['agent_name', 'agent_email', 'agent_id'], 'survey' => ['title'], 'answers' => ['comment', 'question_text', 'category']],
             'followups' => ['response.client' => ['name', 'project'], 'response.survey' => ['title'], 'assignee' => ['name']],
         ][$table] ?? [];
         $query->where(function (Builder $q) use ($fields, $relations, $term, $table) {
@@ -112,8 +112,9 @@ class DataTableService
             ],
             'responses' => [
                 0 => Client::select('name')->whereColumn('clients.id', 'survey_responses.client_id'),
-                1 => Survey::select('title')->whereColumn('surveys.id', 'survey_responses.survey_id'),
-                2 => $request->filled('category') ? 'filtered_score' : 'score', 3 => 'submitted_at',
+                1 => Invitation::select('agent_name')->whereColumn('invitations.id', 'survey_responses.invitation_id'),
+                2 => Survey::select('title')->whereColumn('surveys.id', 'survey_responses.survey_id'),
+                3 => $request->filled('category') ? 'filtered_score' : 'score', 4 => 'submitted_at',
             ],
             'followups' => [
                 1 => Client::select('name')->where('clients.id', SurveyResponse::select('client_id')

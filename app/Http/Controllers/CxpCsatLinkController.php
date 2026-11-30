@@ -96,6 +96,11 @@ class CxpCsatLinkController
                     'wa' => $identity['customer_wa'],
                 ],
                 $template,
+                [
+                    'id' => $identity['agent_id'],
+                    'name' => $identity['agent_name'],
+                    'email' => $identity['agent_email'],
+                ],
             );
         } catch (ValidationException $e) {
             return $this->error(
