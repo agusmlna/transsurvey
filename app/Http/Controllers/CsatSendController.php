@@ -56,6 +56,9 @@ class CsatSendController
             'prefill' => [
                 'ticket_id' => (string) data_get($context, 'ticket.id', ''),
                 'ticket_status' => (string) data_get($context, 'ticket.status', ''),
+                'agent_id' => (string) data_get($context, 'ticket.agent.id', ''),
+                'agent_name' => (string) data_get($context, 'ticket.agent.name', ''),
+                'agent_email' => (string) data_get($context, 'ticket.agent.email', ''),
                 'customer_name' => (string) data_get($context, 'customer.name', ''),
                 'customer_email' => (string) data_get($context, 'customer.email', ''),
                 'customer_wa' => (string) data_get($context, 'customer.wa', ''),

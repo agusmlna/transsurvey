@@ -107,6 +107,9 @@ membangun dua kontrak.
 | `ticket.id` | Ya | Satu tiket saja. |
 | `ticket.status` | Tidak | Status tiket, mis. `Close`. |
 | `ticket.channel` | Tidak | Kanal tiket, mis. `whatsapp`. |
+| `ticket.agent.id` | Tidak | ID agent penangani; tampil di Kirim CSAT / detail hasil. |
+| `ticket.agent.name` | Tidak | Nama agent penangani. |
+| `ticket.agent.email` | Tidak | Email agent; harus valid bila diisi. |
 | `ticket.customer.email` | Tidak* | Email customer; dipakai sebagai identitas client. |
 | `ticket.customer.name` | Tidak | Kalau kosong dipakai email atau nomor WA. |
 | `ticket.customer.wa` | Tidak* | Dinormalkan ke `62...`. Nilai tidak valid ditolak `422`. |

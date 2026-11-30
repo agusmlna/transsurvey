@@ -182,6 +182,32 @@ class CxpSsoTest extends TestCase
         ]))->assertRedirect(route('csat.settings.edit'));
     }
 
+    public function test_agent_from_ticket_is_carried_into_the_session(): void
+    {
+        $this->launch($this->payload([
+            'ticket' => [
+                'agent' => [
+                    'id' => 'A-42',
+                    'name' => 'Rina',
+                    'email' => 'RINA@Example.test',
+                ],
+            ],
+        ]))->assertRedirect(route('csat.send.index'));
+
+        $this->assertSame([
+            'id' => 'A-42',
+            'name' => 'Rina',
+            'email' => 'rina@example.test',
+        ], session('cxp.context.ticket.agent'));
+    }
+
+    public function test_invalid_agent_email_is_rejected(): void
+    {
+        $this->launch($this->payload([
+            'ticket' => ['agent' => ['email' => 'not-an-email']],
+        ]))->assertStatus(401);
+    }
+
     public function test_unknown_redirect_falls_back_to_the_default_flow(): void
     {
         $this->get(route('cxp.launch', [

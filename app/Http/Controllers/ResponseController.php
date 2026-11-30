@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\DataTableService;
 
 use App\Models\{SurveyResponse, Client, Survey};
+use App\Services\Cxp\CxpLaunchContext;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 
@@ -23,8 +24,42 @@ class ResponseController
             'surveys' => Survey::where('type', 'client')->latest()->get(),
         ]);
     }
-    public function show(SurveyResponse $response)
+    public function show(Request $request, SurveyResponse $response)
     {
-        return view('responses.show', ['response' => $response->load(['answers', 'client', 'survey', 'followUp'])]);
+        $response->load(['answers', 'client', 'survey', 'followUp', 'invitation']);
+
+        return view('responses.show', [
+            'response' => $response,
+            'agent' => $this->agent($request, $response),
+        ]);
+    }
+
+    /**
+     * Tampilkan agent TransCXP hanya bila konteks SSO masih cocok dengan
+     * tiket pada hasil ini. Konteks workspace/tiket lain tidak boleh bocor
+     * lewat halaman hasil.
+     *
+     * @return array<string, string>|null
+     */
+    private function agent(Request $request, SurveyResponse $response): ?array
+    {
+        $context = CxpLaunchContext::get($request->session());
+        $ticketId = trim((string) ($response->invitation->ticket_id ?? ''));
+
+        if (! is_array($context)
+            || $ticketId === ''
+            || (int) data_get($context, 'workspace_id', 0) !== (int) $response->workspace_id
+            || trim((string) data_get($context, 'ticket.id', '')) !== $ticketId
+            || ! is_array(data_get($context, 'ticket.agent'))) {
+            return null;
+        }
+
+        $agent = data_get($context, 'ticket.agent');
+
+        return [
+            'id' => (string) ($agent['id'] ?? ''),
+            'name' => (string) ($agent['name'] ?? ''),
+            'email' => (string) ($agent['email'] ?? ''),
+        ];
     }
 }

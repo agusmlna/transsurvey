@@ -153,13 +153,101 @@ class CxpLaunchSessionTest extends TestCase
             'submitted_at' => now(),
         ]);
 
-        $code = (string) $this->requestSession($this->payload())->assertCreated()->json('code');
+        $code = (string) $this->requestSession($this->payload([
+            'ticket' => [
+                'id' => 'TCK-RESULT',
+                'status' => 'Close',
+                'channel' => 'whatsapp',
+                'customer' => ['name' => 'Sari', 'email' => 'sari@example.test'],
+                'agent' => ['id' => 'A-42', 'name' => 'Rina', 'email' => 'rina@example.test'],
+            ],
+        ]))->assertCreated()->json('code');
 
         $this->get(route('cxp.launch', [
             'code' => $code,
             'redirect' => 'responses.show',
             'response' => $response->id,
         ]))->assertRedirect(route('responses.show', $response));
+
+        $this->assertSame([
+            'id' => 'A-42',
+            'name' => 'Rina',
+            'email' => 'rina@example.test',
+        ], session('cxp.context.ticket.agent'));
+
+        $this->get(route('responses.show', $response))
+            ->assertOk()
+            ->assertSee('Agent penangani')
+            ->assertSee('Rina')
+            ->assertSee('rina@example.test');
+    }
+
+    public function test_result_page_hides_agent_from_another_ticket(): void
+    {
+        $workspace = Workspace::create(['name' => 'Brand A', 'code' => 'brand-a']);
+        $owner = User::create([
+            'name' => 'Operator',
+            'email' => 'operator-'.uniqid().'@example.test',
+            'password' => 'OnlyTesting123!',
+            'role' => 'operation',
+        ]);
+        $owner->workspaces()->attach($workspace);
+
+        $survey = new Survey([
+            'title' => 'CSAT',
+            'type' => 'csat',
+            'status' => 'active',
+            'starts_at' => today(),
+            'ends_at' => null,
+            'is_template' => true,
+            'version' => 1,
+            'created_by' => $owner->id,
+        ]);
+        $survey->workspace_id = $workspace->id;
+        $survey->save();
+
+        $client = new Client(['name' => 'Brand A', 'project' => 'Brand A', 'contact' => 'Sari']);
+        $client->workspace_id = $workspace->id;
+        $client->save();
+
+        $token = Str::random(64);
+        $invitation = Invitation::create([
+            'survey_id' => $survey->id,
+            'client_id' => $client->id,
+            'ticket_id' => 'TCK-RESULT',
+            'token' => $token,
+            'token_hash' => hash('sha256', $token),
+            'recipient_name' => 'Sari',
+            'completed_at' => now(),
+        ]);
+        $response = SurveyResponse::create([
+            'invitation_id' => $invitation->id,
+            'survey_id' => $survey->id,
+            'client_id' => $client->id,
+            'score' => 5,
+            'submitted_at' => now(),
+        ]);
+
+        $code = (string) $this->requestSession($this->payload([
+            'ticket' => [
+                'id' => 'TCK-OTHER',
+                'status' => 'Close',
+                'channel' => 'whatsapp',
+                'customer' => ['name' => 'Sari', 'email' => 'sari@example.test'],
+                'agent' => ['id' => 'A-99', 'name' => 'Agent Lain', 'email' => 'lain@example.test'],
+            ],
+        ]))->assertCreated()->json('code');
+
+        $this->get(route('cxp.launch', [
+            'code' => $code,
+            'redirect' => 'responses.show',
+            'response' => $response->id,
+        ]))->assertRedirect(route('responses.show', $response));
+
+        $this->get(route('responses.show', $response))
+            ->assertOk()
+            ->assertDontSee('Agent penangani')
+            ->assertDontSee('Agent Lain');
     }
 
     public function test_result_redirect_requires_a_numeric_response_id(): void

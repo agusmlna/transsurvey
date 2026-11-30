@@ -150,6 +150,23 @@ class CsatSendTest extends TestCase
         return $invitation;
     }
 
+    public function test_send_page_shows_agent_from_transcxp_context(): void
+    {
+        $this->asOperation($this->context([
+            'ticket' => [
+                'id' => 'TCK-1',
+                'status' => 'solved',
+                'channel' => 'email',
+                'agent' => ['id' => 'A-42', 'name' => 'Rina', 'email' => 'rina@example.test'],
+            ],
+        ]))
+            ->get(route('csat.send.index'))
+            ->assertOk()
+            ->assertSee('Agent TransCXP')
+            ->assertSee('Rina')
+            ->assertSee('rina@example.test');
+    }
+
     public function test_operation_can_send_csat_from_ticket_without_access_code(): void
     {
         $template = $this->template();

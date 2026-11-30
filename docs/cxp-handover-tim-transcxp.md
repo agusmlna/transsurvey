@@ -51,13 +51,14 @@ Berikut update terbaru kontrak CSAT TransSurvey.
 5. Untuk UAT, base URL: http://10.0.24.118
    API key dikirim lewat kanal aman, jangan lewat chat.
 
-6. Masih kami butuhkan dari TransCXP:
+6. Field agent sudah kami dukung: kirim ticket.agent.id/name/email
+   dan datanya tampil di Kirim CSAT serta detail hasil.
+
+7. Masih kami butuhkan dari TransCXP:
    a. Endpoint list message template WhatsApp yang statusnya `approved`
       lengkap dengan: id, nama, status, project code, bahasa, daftar
       parameter, parameter tombol URL (jika ada), waktu update.
-   b. Field agent di payload tiket:
-      ticket.agent.id, ticket.agent.name, ticket.agent.email
-   c. Konfirmasi menu "customer satisfaction" sudah dihapus.
+   b. Konfirmasi menu "customer satisfaction" sudah dihapus.
 
 Detail lengkap ada di dokumen `cxp-handover-tim-transcxp.md`.
 ```
@@ -135,6 +136,11 @@ Sama dengan payload launch session:
     "id": "001161",
     "status": "Close",
     "channel": "whatsapp",
+    "agent": {
+      "id": "A-42",
+      "name": "Agent Rina",
+      "email": "rina@transcosmos.id"
+    },
     "customer": {
       "id": "10",
       "name": "Customer A",
@@ -153,6 +159,9 @@ Sama dengan payload launch session:
 | `ticket.id` | Ya | Satu tiket saja. |
 | `ticket.status` | Tidak | Mis. `Close`. |
 | `ticket.channel` | Tidak | Mis. `whatsapp`, `email`. |
+| `ticket.agent.id` | Tidak | ID agent penangani di TransCXP. |
+| `ticket.agent.name` | Tidak | Nama agent; tampil di halaman Kirim CSAT & detail hasil. |
+| `ticket.agent.email` | Tidak | Email agent; harus valid bila diisi. |
 | `ticket.customer.name` | Tidak | Dipakai sebagai identitas client. |
 | `ticket.customer.email` | Tidak* | Email customer. |
 | `ticket.customer.wa` | Tidak* | Dinormalkan ke `62...`. Pakai `+` di sisi TransCXP. |
@@ -284,7 +293,7 @@ Catatan:
 | --- | --- | --- | --- |
 | 1 | Hapus menu `customer satisfaction` | TransCXP menghapus menu lama | **TransCXP** |
 | 2 | Endpoint daftar template WA `approved` | TransCXP menyediakan API; TransSurvey tinggal consume. Field minimal: `id`, `nama`, `status=approved`, `project_code`, `bahasa`, `daftar parameter`, `parameter tombol URL` (jika ada), `waktu update` | **Ditunggu spec** |
-| 3 | Field agent di tiket | `ticket.agent.id`, `ticket.agent.name`, `ticket.agent.email`. TransSurvey hanya membaca & menampilkan | **Ditunggu payload** |
+| 3 | Field agent di tiket | `ticket.agent.id`, `ticket.agent.name`, `ticket.agent.email`. TransSurvey membaca & menampilkan di Kirim CSAT / detail hasil | **Sudah didukung — tinggal kirim payload** |
 | 4 | Popup tombol Send | Popup "Apakah ingin mengirimkan survey?" → "Ya" → panggil `csat-links` | **TransCXP** |
 | 5 | Template email subject/body via UI | TransSurvey sudah menyiapkan; TransCXP tidak perlu melakukan apa-apa | **Suara** |
 | 6 | Template WA dipilih dari daftar approved | UI seleksi di TransSurvey, sumber dari API TransCXP | **Suara, setelah spec #2** |

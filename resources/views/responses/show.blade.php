@@ -20,6 +20,19 @@
             </div>
         @endforeach
     </section>
+    @if (! empty($agent))
+        <section class="panel form-panel">
+            <span class="eyebrow">{{ __('Tiket TransCXP') }}</span>
+            <h3>{{ __('Agent penangani') }}</h3>
+            <p><strong>{{ $agent['name'] !== '' ? $agent['name'] : ($agent['email'] !== '' ? $agent['email'] : $agent['id']) }}</strong></p>
+            @if ($agent['email'] !== '')
+                <p>{{ $agent['email'] }}</p>
+            @endif
+            @if ($agent['id'] !== '')
+                <small class="csat-template-desc">{{ __('ID agent') }}: {{ $agent['id'] }}</small>
+            @endif
+        </section>
+    @endif
     @if ($response->followUp)
         <div class="notice">{{ __('Respons ini memiliki tindak lanjut.') }} @if (auth()->user()->isAdmin())
                 <a href="{{ route('followups.edit', $response->followUp) }}">{{ __('Kelola tindak lanjut →') }}</a>
