@@ -174,6 +174,22 @@ class CxpSsoTest extends TestCase
         $this->assertSame('budi@example.test', session('cxp.context.customer.email'));
     }
 
+    public function test_requested_redirect_is_limited_to_allowlisted_routes(): void
+    {
+        $this->get(route('cxp.launch', [
+            'token' => $this->sign($this->payload()),
+            'redirect' => 'csat.settings.edit',
+        ]))->assertRedirect(route('csat.settings.edit'));
+    }
+
+    public function test_unknown_redirect_falls_back_to_the_default_flow(): void
+    {
+        $this->get(route('cxp.launch', [
+            'token' => $this->sign($this->payload()),
+            'redirect' => 'admin.users.index',
+        ]))->assertRedirect(route('csat.send.index'));
+    }
+
     public function test_launch_session_can_open_dashboard_for_the_project_workspace(): void
     {
         $payload = $this->payload();

@@ -58,7 +58,7 @@
             "csat-links"
           ]
         },
-        "description": "Balasan 201 berisi url dan expires_at. URL ini yang dikirim TransCXP ke customer. Tidak ada email yang dikirim oleh TransSurvey."
+        "description": "Balasan 201 berisi status=available, url, result_url=null, dan expires_at. URL ini yang dikirim TransCXP ke customer. Tidak ada email yang dikirim oleh TransSurvey."
       }
     },
     {
@@ -99,7 +99,7 @@
             "csat-links"
           ]
         },
-        "description": "Harus balas 200 dengan created=false dan url yang sama. Berguna untuk retry atau klik tombol berulang."
+        "description": "Harus balas 200 dengan status=available, created=false, dan url yang sama. Kalau customer sudah mengisi, balasannya status=completed, url=null, dan result_url berisi link SSO ke halaman hasil."
       }
     },
     {

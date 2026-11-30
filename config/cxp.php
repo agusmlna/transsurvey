@@ -59,6 +59,18 @@ return [
     // Halaman tujuan setelah login. Fase 4 dapat mengganti ke halaman Kirim CSAT.
     'redirect_route' => env('CXP_SSO_REDIRECT_ROUTE', 'dashboard'),
 
+    // Daftar nama route yang boleh diminta TransCXP lewat ?redirect= pada
+    // /cxp/launch. Nilainya adalah parameter query yang diizinkan untuk route
+    // tersebut. Nama di luar daftar ini diabaikan (tetap pakai redirect default).
+    'sso_redirect_allowlist' => [
+        'dashboard' => [],
+        'csat.send.index' => [],
+        'csat.templates.index' => [],
+        'csat.settings.edit' => [],
+        'responses.index' => [],
+        'responses.show' => ['response'],
+    ],
+
     // Alur tanpa JWT: API key untuk POST /api/cxp/launch-sessions.
     'launch_api_key' => env('CXP_LAUNCH_API_KEY'),
 

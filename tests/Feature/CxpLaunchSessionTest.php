@@ -2,9 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\{User, Workspace};
+use App\Models\{Client, Invitation, Survey, SurveyResponse, User, Workspace};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -98,6 +99,78 @@ class CxpLaunchSessionTest extends TestCase
         $this->assertSame('Sari', session('cxp.context.customer.name'));
         $this->assertSame('sari@example.test', session('cxp.context.customer.email'));
         $this->assertSame('6281234567890', session('cxp.context.customer.wa'));
+    }
+
+    public function test_result_redirect_opens_the_response_in_the_project_workspace(): void
+    {
+        $workspace = Workspace::create(['name' => 'Brand A', 'code' => 'brand-a']);
+        $owner = User::create([
+            'name' => 'Operator',
+            'email' => 'operator-'.uniqid().'@example.test',
+            'password' => 'OnlyTesting123!',
+            'role' => 'operation',
+        ]);
+
+        $survey = new Survey([
+            'title' => 'CSAT',
+            'type' => 'csat',
+            'status' => 'active',
+            'starts_at' => today(),
+            'ends_at' => null,
+            'is_template' => true,
+            'version' => 1,
+            'created_by' => $owner->id,
+        ]);
+        $survey->workspace_id = $workspace->id;
+        $survey->save();
+
+        $client = new Client([
+            'name' => 'Brand A',
+            'project' => 'Brand A',
+            'contact' => 'Sari',
+            'email' => 'sari@example.test',
+        ]);
+        $client->workspace_id = $workspace->id;
+        $client->save();
+
+        $token = Str::random(64);
+        $invitation = Invitation::create([
+            'survey_id' => $survey->id,
+            'client_id' => $client->id,
+            'ticket_id' => 'TCK-RESULT',
+            'token' => $token,
+            'token_hash' => hash('sha256', $token),
+            'recipient_name' => 'Sari',
+            'recipient_email' => 'sari@example.test',
+            'completed_at' => now(),
+        ]);
+
+        $response = SurveyResponse::create([
+            'invitation_id' => $invitation->id,
+            'survey_id' => $survey->id,
+            'client_id' => $client->id,
+            'score' => 5,
+            'submitted_at' => now(),
+        ]);
+
+        $code = (string) $this->requestSession($this->payload())->assertCreated()->json('code');
+
+        $this->get(route('cxp.launch', [
+            'code' => $code,
+            'redirect' => 'responses.show',
+            'response' => $response->id,
+        ]))->assertRedirect(route('responses.show', $response));
+    }
+
+    public function test_result_redirect_requires_a_numeric_response_id(): void
+    {
+        $code = (string) $this->requestSession($this->payload())->assertCreated()->json('code');
+
+        $this->get(route('cxp.launch', [
+            'code' => $code,
+            'redirect' => 'responses.show',
+            'response' => 'not-a-number',
+        ]))->assertRedirect(route('dashboard'));
     }
 
     public function test_invalid_customer_whatsapp_is_rejected(): void
