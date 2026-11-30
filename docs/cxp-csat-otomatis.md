@@ -16,7 +16,7 @@ dipantau, serta kanal yang diizinkan.
 ## 1. Cara kerja
 
 ```text
-tiap jam (atau manual)
+tiap 30 menit (atau manual)
   login ke API TransCXP
   untuk tiap workspace (kode = id_project):
       GET /api/v1/dataTicketByStatus?status=<status>&project=<kode>&per_page=100
@@ -270,7 +270,7 @@ dihapus saat `--force`; hanya default workspace yang berpindah ke template baru.
 Isi di `.env` server (jangan di repo):
 
 ```dotenv
-# Jadwal otomatis tiap jam. false = hanya bisa dijalankan manual.
+# Jadwal otomatis tiap 30 menit. false = hanya bisa dijalankan manual.
 CXP_CSAT_AUTOSEND=false
 
 # Opsional. Kosong = semua workspace non-legacy yang punya template default.
@@ -412,7 +412,7 @@ yang autosend-nya mati. Filter per workspace hanya berlaku saat
 `routes/console.php` mendaftarkan:
 
 ```php
-Schedule::command('cxp:csat-send --send --only-autosend')->hourly()->withoutOverlapping()
+Schedule::command('cxp:csat-send --send --only-autosend')->everyThirtyMinutes()->withoutOverlapping()
     ->when(fn () => (bool) config('cxp.csat.enabled'));
 Schedule::command('cxp:csat-wa-status --limit=100')->everyFifteenMinutes()->withoutOverlapping()
     ->when(fn () => (bool) config('cxp.csat.enabled'));
@@ -457,11 +457,11 @@ hanya project itu yang dipanggil.
 - Delivery WhatsApp yang `failed` tidak dihitung selesai: tiket dicoba lagi pada
   run berikutnya selama gangguan bersifat sementara. Dedupe
   `csat-wa:<invitation_id>` mencegah baris ganda.
-- Snapshot mencegah tiket yang sama diproses ulang tiap jam.
+- Snapshot mencegah tiket yang sama diproses ulang tiap 30 menit.
 - Kegagalan sementara (koneksi/API error/5xx/429) tidak dicatat ke snapshot,
   sehingga dicoba lagi pada run berikutnya.
 - Penolakan permanen WhatsApp (4xx) dicatat ke snapshot dan dianggap selesai
-  (fallback email bila ada) agar tidak dicoba berulang tiap jam.
+  (fallback email bila ada) agar tidak dicoba berulang tiap 30 menit.
 - Data yang memang tidak valid (tanpa email untuk source Email, tanpa nomor dan
   tanpa email untuk source WhatsApp) dicatat ke snapshot agar tidak dihitung
   ulang terus-menerus.
