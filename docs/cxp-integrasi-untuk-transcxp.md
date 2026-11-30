@@ -487,5 +487,10 @@ Kalau TransCXP ingin **mengirim sendiri tautan CSAT** ke customer, gunakan
 tanpa mengirim email. Kontrak lengkap ada di
 [`cxp-csat-link-api-untuk-transcxp.md`](cxp-csat-link-api-untuk-transcxp.md).
 
+Ringkasan resmi untuk tim TransCXP — tombol Send, balasan
+`status: available | completed`, `result_url`, direct SSO ke config auto send,
+dan daftar kebutuhan yang masih ditunggu — ada di
+[`cxp-handover-tim-transcxp.md`](cxp-handover-tim-transcxp.md).
+
 Jangan memakai endpoint ini kalau TransCXP tetap ingin TransSurvey yang
 mengirim email CSAT.

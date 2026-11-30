@@ -16,7 +16,7 @@ bukan meminta TransSurvey mengirim email.
 
 > Kalau TransCXP ingin TransSurvey yang mengirim email CSAT, jangan pakai
 > endpoint ini. Pakai alur `POST /api/cxp/launch-sessions` + halaman Kirim CSAT,
-> atau autosend per jam yang sudah berjalan.
+> atau autosend tiap 30 menit yang sudah berjalan.
 
 > **Status:** endpoint ini aktif di staging dan production sejak rilis
 > `CXP_LAUNCH_API_KEY`. Kalau server baru selesai `git pull`, jalankan
@@ -37,10 +37,11 @@ Server TransCXP memanggil POST /api/cxp/csat-links
 TransSurvey membuat/mengambil undangan CSAT untuk tiket itu
         │
         ▼
-TransCXP menerima { url, expires_at, created }
+TransCXP menerima { status, url, result_url, expires_at, created }
         │
-        ▼
-TransCXP mengirim url ke customer lewat kanalnya sendiri
+        ├─ status = available → url dikirim ke customer lewat kanal TransCXP
+        │
+        └─ status = completed → result_url dibuka agent (link SSO ke hasil)
 ```
 
 Pemanggilan dilakukan di **backend TransCXP**, bukan di browser, karena API key
@@ -136,7 +137,9 @@ Tautan baru (`201 Created`):
   "project": "6",
   "ticket_id": "075750",
   "survey_id": 2,
+  "status": "available",
   "url": "http://10.0.24.118/s/9f2c...",
+  "result_url": null,
   "expires_at": "2026-11-19T11:26:51+07:00",
   "created": true
 }
@@ -145,10 +148,34 @@ Tautan baru (`201 Created`):
 Tiket yang sudah punya tautan (`200 OK`): field sama, `created: false`, dan
 `url` **tetap sama** dengan yang pernah dibuat.
 
+Kalau customer **sudah mengisi** CSAT, endpoint tetap `200 OK` tetapi tidak
+lagi memberi tautan form:
+
+```json
+{
+  "project": "6",
+  "ticket_id": "075750",
+  "survey_id": 2,
+  "status": "completed",
+  "url": null,
+  "result_url": "http://10.0.24.118/cxp/launch?code=...&redirect=responses.show&response=42",
+  "expires_in": 120,
+  "created": false
+}
+```
+
+`result_url` adalah **link SSO sekali pakai** ke halaman hasil survey. Buka di
+browser yang sama dengan sesi operator TransCXP; TransSurvey akan login otomatis
+lalu mengarahkan ke `/responses/42`. Kode kedaluwarsa sesuai
+`CXP_LAUNCH_CODE_TTL` (default 120 detik).
+
 | Field | Arti |
 | --- | --- |
-| `url` | Tautan CSAT yang dikirim ke customer. Jangan disimpan di log. |
-| `expires_at` | Masa berlaku tautan. `null` = tanpa batas (pengaturan workspace). |
+| `status` | `available` = form siap dikirim; `completed` = sudah diisi, pakai `result_url`. |
+| `url` | Tautan CSAT yang dikirim ke customer. `null` kalau `completed`. Jangan disimpan di log. |
+| `result_url` | Tautan SSO ke halaman hasil. `null` kalau belum `completed`. |
+| `expires_in` | Umur `result_url` dalam detik. Hanya ada kalau `completed`. |
+| `expires_at` | Masa berlaku tautan form. `null` = tanpa batas (pengaturan workspace). |
 | `created` | `true` kalau undangan baru dibuat, `false` kalau dipakai ulang. |
 
 Aturan tautan:
@@ -158,7 +185,8 @@ Aturan tautan:
 - Tautan yang **sudah kedaluwarsa** diganti token baru. Tautan lama otomatis
   tidak berlaku.
 - Tautan **tidak** mengirim email dan tidak membuat baris `email_deliveries`.
-- Kalau customer sudah mengisi CSAT, permintaan ditolak `409` (`csat_completed`).
+- Kalau `completed_at` ada tetapi baris hasil belum tersedia, balasan `409
+  result_not_ready`.
 
 ---
 
@@ -170,7 +198,7 @@ Aturan tautan:
 | `422` | `invalid_claim` | Field wajib kurang, email/WA tidak valid, atau tiket/customer tidak lengkap. |
 | `404` | `workspace_not_found` | `project.code` belum terdaftar sebagai workspace. |
 | `409` | `template_not_ready` | Workspace belum punya template CSAT aktif sebagai default. |
-| `409` | `csat_completed` | Customer sudah mengisi CSAT untuk tiket ini. |
+| `409` | `result_not_ready` | CSAT ditandai selesai, tetapi data hasil belum tersedia. |
 | `429` | — | Rate limit tercapai. |
 | `500` | — | `CXP_LAUNCH_API_KEY` belum diisi di TransSurvey. |
 
@@ -257,7 +285,34 @@ menggabungkan customer yang sama.
 
 ---
 
-## 8. Checklist uji
+## 8. Direct link SSO ke halaman tertentu
+
+Selain `result_url` di atas, `/cxp/launch` juga menerima `?redirect=<nama route>`.
+Nama yang diizinkan dibatasi di `config/cxp.php` → `cxp.sso_redirect_allowlist`:
+
+| `redirect` | Parameter | Halaman tujuan |
+| --- | --- | --- |
+| `dashboard` | — | Dashboard TransSurvey |
+| `csat.send.index` | — | Kirim CSAT |
+| `csat.templates.index` | — | Daftar template CSAT |
+| `csat.settings.edit` | — | **Pengaturan CSAT / config auto send** |
+| `responses.index` | — | Daftar jawaban |
+| `responses.show` | `response` | Detail hasil survey |
+
+Contoh direct link ke pengaturan auto send:
+
+```text
+http://10.0.24.118/cxp/launch?token=<JWT>&redirect=csat.settings.edit
+```
+
+Nama route di luar daftar diabaikan dan kembali ke alur normal. Untuk
+`responses.show`, `response` wajib berupa angka dan harus berada di workspace
+yang sama dengan `project.code` pada token/kode. Akun SSO dibuat dengan role
+`operation`, sehingga bisa membuka halaman CSAT tanpa login manual.
+
+---
+
+## 9. Checklist uji
 
 1. Panggil endpoint dengan `ticket` + `customer.email` yang valid.
 2. Pastikan balasan `201` dan ada `url`.
@@ -265,7 +320,8 @@ menggabungkan customer yang sama.
 4. Panggil ulang dengan tiket yang sama: `200`, `created: false`, `url` sama.
 5. Pastikan tidak ada email baru yang terkirim (tidak ada baris
    `email_deliveries` baru).
-6. Isi CSAT, lalu panggil lagi: harus `409 csat_completed`.
+6. Isi CSAT, lalu panggil lagi: harus `200`, `status: completed`, `url: null`,
+   dan `result_url` bisa dibuka sampai ke halaman hasil.
 7. Ulangi langkah 1–2 dengan customer **tanpa email**, hanya `wa` (atau hanya
    `name`): harus tetap `201` dan `url` bisa dibuka.
 8. Kirim tiket tanpa email, tanpa WA, dan tanpa nama: harus `422

@@ -62,15 +62,10 @@ class CxpLaunchController
             $request->session()->put(CurrentWorkspace::SESSION_KEY, $result->workspace->id);
             CxpLaunchContext::put($request->session(), $result);
 
-            $redirect = (string) config('cxp.redirect_route', 'dashboard');
-
-            // Tiket yang dibuka dari TransCXP langsung mengarah ke halaman Kirim CSAT.
-            if (data_get($result->context, 'ticket.id') && data_get($result->context, 'customer.email')) {
-                $redirect = 'csat.send.index';
-            }
+            [$redirect, $parameters] = $this->redirectTarget($request, $result);
 
             return redirect()
-                ->route(Route::has($redirect) ? $redirect : 'dashboard')
+                ->route($redirect, $parameters)
                 ->with('success', __('Login berhasil melalui TransCXP.'));
         } catch (CxpSsoException $e) {
             Log::warning('CXP SSO rejected', [
@@ -88,5 +83,48 @@ class CxpLaunchController
                 'message' => __('Terjadi kesalahan saat membuka TransSurvey. Silakan coba lagi atau hubungi administrator.'),
             ], 500);
         }
+    }
+
+    /**
+     * Tentukan tujuan setelah SSO.
+     *
+     * TransCXP boleh meminta redirect tertentu lewat ?redirect=<nama route>,
+     * tetapi hanya nama yang ada di allowlist config cxp.sso_redirect_allowlist.
+     * Parameter tambahan juga dibatasi supaya query string tidak bisa dipakai
+     * untuk membuka route di luar workspace yang sedang aktif.
+     *
+     * @return array{0: string, 1: array<string, string>}
+     */
+    private function redirectTarget(Request $request, $result): array
+    {
+        $requested = trim((string) $request->query('redirect', ''));
+        $allowlist = (array) config('cxp.sso_redirect_allowlist', []);
+
+        if ($requested !== '' && array_key_exists($requested, $allowlist) && Route::has($requested)) {
+            $parameters = [];
+
+            foreach ((array) $allowlist[$requested] as $key) {
+                $value = trim((string) $request->query((string) $key, ''));
+                if ($value !== '') {
+                    $parameters[(string) $key] = $value;
+                }
+            }
+
+            $complete = $requested !== 'responses.show'
+                || (isset($parameters['response']) && ctype_digit($parameters['response']));
+
+            if ($complete) {
+                return [$requested, $parameters];
+            }
+        }
+
+        $default = (string) config('cxp.redirect_route', 'dashboard');
+
+        // Tiket yang dibuka dari TransCXP langsung mengarah ke halaman Kirim CSAT.
+        if (data_get($result->context, 'ticket.id') && data_get($result->context, 'customer.email')) {
+            $default = 'csat.send.index';
+        }
+
+        return [Route::has($default) ? $default : 'dashboard', []];
     }
 }

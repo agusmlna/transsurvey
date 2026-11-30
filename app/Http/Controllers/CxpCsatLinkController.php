@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\CxpSsoException;
 use App\Models\Workspace;
 use App\Services\Csat\CsatInvitationService;
-use App\Services\Cxp\{CxpAccountProvisioner, CxpClaimNormalizer};
+use App\Services\Cxp\{CxpAccountProvisioner, CxpClaimNormalizer, CxpLaunchCodeStore};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +16,10 @@ use Illuminate\Validation\ValidationException;
  * Server-to-server: TransCXP meminta tautan CSAT untuk satu tiket, lalu
  * mengirimkannya sendiri ke customer (kanal manual TransCXP). TransSurvey
  * tidak mengantrekan email pada jalur ini.
+ *
+ * Balasan `available` berisi `url` form survey. Balasan `completed` berisi
+ * `result_url`, yaitu tautan SSO sekali pakai ke halaman hasil survey yang
+ * sudah diisi customer.
  *
  * Payload sama dengan launch session (user + project + ticket + customer)
  * supaya TransCXP memakai kontrak yang sudah ada. Aturan "satu tiket satu
@@ -28,6 +32,7 @@ class CxpCsatLinkController
         CxpClaimNormalizer $normalizer,
         CxpAccountProvisioner $provisioner,
         CsatInvitationService $invitations,
+        CxpLaunchCodeStore $codes,
     ) {
         $expected = (string) config('cxp.launch_api_key', '');
         if ($expected === '') {
@@ -103,11 +108,40 @@ class CxpCsatLinkController
         $invitation = $result['invitation'];
 
         if ($result['completed']) {
-            return $this->error(
-                __('Customer sudah mengisi CSAT untuk tiket ini.'),
-                'csat_completed',
-                409,
-            );
+            $response = $invitation->response;
+
+            if ($response === null) {
+                return $this->error(
+                    __('CSAT sudah diisi, tetapi data hasil belum tersedia.'),
+                    'result_not_ready',
+                    409,
+                );
+            }
+
+            $issued = $codes->issue($payload);
+            $resultUrl = route('cxp.launch', [
+                'code' => $issued['code'],
+                'redirect' => 'responses.show',
+                'response' => $response->id,
+            ]);
+
+            Log::info('CXP CSAT result link issued', [
+                'workspace' => $workspace->code,
+                'ticket' => $identity['ticket_id'],
+                'actor' => $identity['external_id'],
+                'response' => $response->id,
+            ]);
+
+            return response()->json([
+                'project' => $workspace->code,
+                'ticket_id' => $identity['ticket_id'],
+                'survey_id' => $invitation->survey_id,
+                'status' => 'completed',
+                'url' => null,
+                'result_url' => $resultUrl,
+                'expires_in' => $issued['ttl'],
+                'created' => false,
+            ])->header('Cache-Control', 'no-store');
         }
 
         Log::info('CXP CSAT link issued', [
@@ -121,7 +155,9 @@ class CxpCsatLinkController
             'project' => $workspace->code,
             'ticket_id' => $identity['ticket_id'],
             'survey_id' => $invitation->survey_id,
+            'status' => 'available',
             'url' => $invitation->surveyUrl(),
+            'result_url' => null,
             'expires_at' => $invitation->expires_at?->toIso8601String(),
             'created' => $result['created'],
         ], $result['created'] ? 201 : 200)->header('Cache-Control', 'no-store');

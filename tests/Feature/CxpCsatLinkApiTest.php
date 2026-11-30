@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Client, EmailDelivery, Invitation, Survey, User, Workspace};
+use App\Models\{Client, EmailDelivery, Invitation, Survey, SurveyResponse, User, Workspace};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\{Cache, Queue};
 use Illuminate\Testing\TestResponse;
@@ -187,7 +187,38 @@ class CxpCsatLinkApiTest extends TestCase
         $this->assertSame($response->json('url'), $invitation->surveyUrl());
     }
 
-    public function test_completed_ticket_cannot_get_a_link(): void
+    public function test_completed_ticket_returns_sso_link_to_survey_result(): void
+    {
+        $this->requestLink($this->payload())->assertCreated();
+
+        $invitation = Invitation::withoutGlobalScopes()->sole();
+        $invitation->forceFill([
+            'completed_at' => now(),
+        ])->save();
+
+        $response = SurveyResponse::create([
+            'invitation_id' => $invitation->id,
+            'survey_id' => $invitation->survey_id,
+            'client_id' => $invitation->client_id,
+            'score' => 5,
+            'submitted_at' => now(),
+        ]);
+
+        $result = $this->requestLink($this->payload());
+
+        $result->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('url', null)
+            ->assertJsonPath('ticket_id', '075750');
+
+        $resultUrl = (string) $result->json('result_url');
+        $this->assertStringContainsString('/cxp/launch?', $resultUrl);
+        $this->assertStringContainsString('redirect=responses.show', $resultUrl);
+        $this->assertStringContainsString('response='.$response->id, $resultUrl);
+        $this->assertSame(1, Invitation::withoutGlobalScopes()->count());
+    }
+
+    public function test_completed_ticket_without_response_is_reported_as_not_ready(): void
     {
         $this->requestLink($this->payload())->assertCreated();
 
@@ -197,7 +228,7 @@ class CxpCsatLinkApiTest extends TestCase
 
         $this->requestLink($this->payload())
             ->assertStatus(409)
-            ->assertJsonPath('reason', 'csat_completed');
+            ->assertJsonPath('reason', 'result_not_ready');
     }
 
     public function test_unknown_project_is_rejected_without_creating_workspace(): void
