@@ -185,7 +185,7 @@ class CsatTemplateController
         return view('surveys.form', [
             'survey' => $survey->load('questions'),
             'bank' => BankQuestion::orderBy('category')->get(),
-            'locked' => false,
+            'locked' => $survey->exists && $survey->invitations()->exists(),
             'csat' => true,
             'emailTemplate' => $emailTemplate,
             'waTemplates' => $waTemplates,
@@ -201,14 +201,9 @@ class CsatTemplateController
             'status' => 'required|in:draft,active,closed',
         ]);
 
+        $locked = $survey->exists && $survey->invitations()->exists();
+
         $request->validate([
-            'questions' => 'required|array|min:1|max:100',
-            'questions.*.text' => 'required|string|max:2000',
-            'questions.*.category' => 'required|string|max:100',
-            'questions.*.type' => 'required|in:rating,choice,text,multiple,date,email,name,company',
-            'questions.*.required' => 'nullable|boolean',
-            'questions.*.options' => 'nullable|string|max:5000',
-            'questions.*.allow_other' => 'nullable|boolean',
             'csat_email_use_default' => 'nullable|boolean',
             'csat_email_subject' => 'nullable|string|max:255',
             'csat_email_body' => 'nullable|string|max:10000',
@@ -218,29 +213,41 @@ class CsatTemplateController
 
         $questions = [];
 
-        foreach (array_values($request->input('questions')) as $index => $question) {
-            $options = array_values(array_filter(
-                array_map('trim', preg_split('/\R/', $question['options'] ?? '')),
-                fn ($option) => $option !== ''
-            ));
+        if (! $locked) {
+            $request->validate([
+                'questions' => 'required|array|min:1|max:100',
+                'questions.*.text' => 'required|string|max:2000',
+                'questions.*.category' => 'required|string|max:100',
+                'questions.*.type' => 'required|in:rating,choice,text,multiple,date,email,name,company',
+                'questions.*.required' => 'nullable|boolean',
+                'questions.*.options' => 'nullable|string|max:5000',
+                'questions.*.allow_other' => 'nullable|boolean',
+            ]);
 
-            if (in_array($question['type'], ['choice', 'multiple'], true)
-                && (count($options) < 2 || count($options) !== count(array_unique($options)))) {
-                throw ValidationException::withMessages([
-                    'questions' => __('Pilihan ganda memerlukan minimal dua opsi yang berbeda.'),
-                ]);
+            foreach (array_values($request->input('questions', [])) as $index => $question) {
+                $options = array_values(array_filter(
+                    array_map('trim', preg_split('/\R/', $question['options'] ?? '')),
+                    fn ($option) => $option !== ''
+                ));
+
+                if (in_array($question['type'], ['choice', 'multiple'], true)
+                    && (count($options) < 2 || count($options) !== count(array_unique($options)))) {
+                    throw ValidationException::withMessages([
+                        'questions' => __('Pilihan ganda memerlukan minimal dua opsi yang berbeda.'),
+                    ]);
+                }
+
+                $questions[] = [
+                    'text' => $question['text'],
+                    'category' => $question['category'],
+                    'type' => $question['type'],
+                    'required' => filter_var($question['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                    'options' => in_array($question['type'], ['choice', 'multiple'], true) ? $options : [],
+                    'position' => $index + 1,
+                    'allow_other' => in_array($question['type'], ['choice', 'multiple'], true)
+                        && filter_var($question['allow_other'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                ];
             }
-
-            $questions[] = [
-                'text' => $question['text'],
-                'category' => $question['category'],
-                'type' => $question['type'],
-                'required' => filter_var($question['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                'options' => in_array($question['type'], ['choice', 'multiple'], true) ? $options : [],
-                'position' => $index + 1,
-                'allow_other' => in_array($question['type'], ['choice', 'multiple'], true)
-                    && filter_var($question['allow_other'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            ];
         }
 
         $emailTemplate = app(CsatEmailTemplate::class);
@@ -269,8 +276,10 @@ class CsatTemplateController
         $survey->version = ($survey->version ?? 0) + 1;
         $survey->save();
 
-        $survey->questions()->delete();
-        $survey->questions()->createMany($questions);
+        if (! $locked) {
+            $survey->questions()->delete();
+            $survey->questions()->createMany($questions);
+        }
 
         return $survey;
     }
