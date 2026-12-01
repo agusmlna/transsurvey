@@ -555,6 +555,93 @@ class CxpCsatAutoSendTest extends TestCase
         $this->assertSame('6281234567890', Client::withoutGlobalScopes()->sole()->wa);
     }
 
+    public function test_agent_email_from_status_endpoint_is_saved(): void
+    {
+        $this->seedSnapshot('brand-a');
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[$this->ticketStatus('000001', 'sari@example.test', ['agent' => 'RINA@Example.test'])]],
+        ]);
+
+        [$exitCode] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $invitation = Invitation::withoutGlobalScopes()->where('ticket_id', '000001')->sole();
+        $this->assertSame('rina@example.test', $invitation->agent_email);
+        $this->assertNull($invitation->agent_name);
+        $this->assertNull($invitation->agent_id);
+    }
+
+    public function test_agent_identity_from_status_endpoint_is_saved_as_name(): void
+    {
+        $this->seedSnapshot('brand-a');
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[$this->ticketStatus('000001', 'sari@example.test', ['agent' => 'Rina'])],],
+        ]);
+
+        [$exitCode] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $invitation = Invitation::withoutGlobalScopes()->where('ticket_id', '000001')->sole();
+        $this->assertSame('Rina', $invitation->agent_name);
+        $this->assertNull($invitation->agent_email);
+        $this->assertNull($invitation->agent_id);
+    }
+
+    public function test_numeric_agent_identity_is_saved_as_id(): void
+    {
+        $this->seedSnapshot('brand-a');
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[$this->ticketStatus('000001', 'sari@example.test', ['agent' => '1042'])]],
+        ]);
+
+        [$exitCode] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $invitation = Invitation::withoutGlobalScopes()->where('ticket_id', '000001')->sole();
+        $this->assertSame('1042', $invitation->agent_id);
+        $this->assertNull($invitation->agent_name);
+        $this->assertNull($invitation->agent_email);
+    }
+
+    public function test_nested_agent_object_is_still_supported(): void
+    {
+        $this->seedSnapshot('brand-a');
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[$this->ticketStatus('000001', 'sari@example.test', [
+                'agent' => ['id' => 'A-42', 'name' => 'Rina', 'email' => 'RINA@Example.test'],
+            ])]],
+        ]);
+
+        [$exitCode] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $invitation = Invitation::withoutGlobalScopes()->where('ticket_id', '000001')->sole();
+        $this->assertSame('A-42', $invitation->agent_id);
+        $this->assertSame('Rina', $invitation->agent_name);
+        $this->assertSame('rina@example.test', $invitation->agent_email);
+    }
+
+    public function test_null_agent_leaves_agent_columns_empty(): void
+    {
+        $this->seedSnapshot('brand-a');
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[$this->ticketStatus('000001', 'sari@example.test', ['agent' => null])]],
+        ]);
+
+        [$exitCode] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $invitation = Invitation::withoutGlobalScopes()->where('ticket_id', '000001')->sole();
+        $this->assertNull($invitation->agent_id);
+        $this->assertNull($invitation->agent_name);
+        $this->assertNull($invitation->agent_email);
+    }
+
     public function test_same_ticket_id_in_another_project_is_not_a_duplicate(): void
     {
         $this->existingInvitation('000001', ['sent_at' => now()]);

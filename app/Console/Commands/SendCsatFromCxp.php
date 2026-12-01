@@ -453,11 +453,7 @@ class SendCsatFromCxp extends Command
                 'channel' => $channel,
             ];
             $customer = ['name' => $name, 'email' => $email, 'wa' => $wa];
-            $agent = [
-                'id' => $this->value($row, ['agent.id', 'agent_id', 'assignee.id']),
-                'name' => $this->value($row, ['agent.name', 'agent_name', 'assignee.name', 'handled_by']),
-                'email' => mb_strtolower($this->value($row, ['agent.email', 'agent_email', 'assignee.email'])),
-            ];
+            $agent = $this->agent($row);
 
             if ($route['channel'] === CsatChannelRouter::CHANNEL_WHATSAPP) {
                 $outcome = $this->sendWhatsApp(
@@ -945,6 +941,45 @@ class SendCsatFromCxp extends Command
         }
 
         return '';
+    }
+
+    /**
+     * Agent penangani tiket dari baris API.
+     *
+     * `/api/v2/tickets` memakai objek `agent.id|name|email`, sedangkan
+     * `/api/v1/dataTicketByStatus` (sumber autosend) memakai satu kolom teks
+     * `agent` berisi email atau identitas agent. Keduanya dibaca di sini.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{id: string, name: string, email: string}
+     */
+    private function agent(array $row): array
+    {
+        $id = $this->value($row, ['agent.id', 'agent_id', 'assignee.id', 'assignee_id']);
+        $name = $this->value($row, ['agent.name', 'agent_name', 'assignee.name', 'assignee_name', 'handled_by']);
+        $email = mb_strtolower($this->value($row, ['agent.email', 'agent_email', 'assignee.email', 'assignee_email']));
+
+        $scalar = data_get($row, 'agent');
+
+        if (is_string($scalar)) {
+            $scalar = trim($scalar);
+
+            if ($scalar !== '') {
+                if (filter_var($scalar, FILTER_VALIDATE_EMAIL)) {
+                    if ($email === '') {
+                        $email = mb_strtolower($scalar);
+                    }
+                } elseif (ctype_digit($scalar)) {
+                    if ($id === '') {
+                        $id = $scalar;
+                    }
+                } elseif ($name === '') {
+                    $name = $scalar;
+                }
+            }
+        }
+
+        return ['id' => $id, 'name' => $name, 'email' => $email];
     }
 
     /**

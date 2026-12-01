@@ -59,6 +59,23 @@ Endpoint lama tidak dipakai lagi untuk CSAT otomatis:
 - `/api/v2/tickets` tidak membawa `id_project` sehingga tidak aman untuk
   banyak project.
 
+### Agent penangani
+
+Baris `/api/v1/dataTicketByStatus` memakai satu kolom teks `agent` yang berisi
+email atau identitas agent. Autosend memetakannya otomatis:
+
+| Nilai `agent` | Disimpan sebagai |
+| --- | --- |
+| email valid | `agent_email` (huruf kecil) |
+| angka | `agent_id` |
+| teks lain | `agent_name` |
+| `null` / kosong | tidak diisi |
+
+Bentuk objek `agent.id|name|email` (dipakai `/api/v2/tickets` dan payload
+`csat-links`) tetap didukung. Undangan yang dibuat **sebelum** migrasi kolom
+agent tidak diisi ulang otomatis; agent hanya tersimpan saat undangan dibuat
+atau diperbarui.
+
 ## 2. Snapshot dan baseline
 
 Tabel `cxp_ticket_seen` menyimpan pasangan `project_code + ticket_id` yang
