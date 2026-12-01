@@ -463,6 +463,10 @@ class CsatTemplateTest extends TestCase
                 'version' => $template->version,
                 'csat_wa_template_id' => 'tpl-approved-123',
                 'csat_wa_template_name' => 'csat_transcosmos_v2',
+                'csat_wa_template_meta' => json_encode([
+                    'parameter_format' => 'POSITIONAL',
+                    'components' => [['type' => 'BODY', 'text' => 'Halo {{1}} {{2}}']],
+                ]),
                 'questions' => [
                     [
                         'text' => 'Seberapa puas Anda?',
@@ -477,5 +481,45 @@ class CsatTemplateTest extends TestCase
         $template->refresh();
         $this->assertSame('tpl-approved-123', $template->csat_wa_template_id);
         $this->assertSame('csat_transcosmos_v2', $template->csat_wa_template_name);
+        $this->assertSame('POSITIONAL', $template->csat_wa_template_meta['parameter_format'] ?? null);
+    }
+
+    public function test_csat_whatsapp_template_without_body_params_sends_no_body_component(): void
+    {
+        $template = $this->template();
+        $template->forceFill([
+            'csat_wa_template_id' => 'tpl-no-body',
+            'csat_wa_template_name' => 'no_body',
+            'csat_wa_template_meta' => [
+                'parameter_format' => 'POSITIONAL',
+                'components' => [['type' => 'BODY', 'text' => 'Terima kasih sudah menghubungi kami.']],
+            ],
+        ])->save();
+
+        $client = new Client([
+            'name' => 'Klien CSAT',
+            'contact' => 'PIC',
+            'email' => 'csat@example.test',
+            'project' => 'Proyek CSAT',
+            'active' => true,
+        ]);
+        $client->workspace_id = $this->workspace->id;
+        $client->save();
+
+        $token = Str::random(64);
+        $invitation = Invitation::withoutGlobalScopes()->forceCreate([
+            'workspace_id' => $this->workspace->id,
+            'survey_id' => $template->id,
+            'client_id' => $client->id,
+            'token' => $token,
+            'token_hash' => hash('sha256', $token),
+            'recipient_name' => 'Budi',
+            'recipient_email' => 'budi@example.test',
+            'ticket_id' => 'TCK-123',
+        ]);
+
+        $components = app(\App\Services\Csat\CsatWhatsAppTemplate::class)->components($invitation, $this->workspace);
+
+        $this->assertSame([], $components);
     }
 }

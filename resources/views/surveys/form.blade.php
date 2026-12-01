@@ -262,21 +262,34 @@
                                                         $tpl['category'] ?? null,
                                                         $tpl['parameter_format'] ?? null,
                                                     ])->filter(fn ($v) => filled($v))->implode(' · ');
+                                                    $tplJson = json_encode([
+                                                        'id' => $tplId,
+                                                        'name' => $tplName,
+                                                        'language' => $tpl['language'] ?? null,
+                                                        'category' => $tpl['category'] ?? null,
+                                                        'parameter_format' => $tpl['parameter_format'] ?? null,
+                                                        'components' => $tpl['components'] ?? [],
+                                                    ], JSON_UNESCAPED_UNICODE);
                                                 @endphp
                                                 <option value="{{ $tplId }}"
                                                     data-name="{{ $tplName }}"
+                                                    data-meta="{{ e($tplJson) }}"
                                                     @selected((string) $selectedWaId === $tplId)>
                                                     {{ $tplName }}{{ $tplMeta !== '' ? ' ('.$tplMeta.')' : '' }}
                                                 </option>
                                             @endforeach
                                             @if (filled($selectedWaId) && !collect($waTemplates)->contains(fn ($tpl) => (string) ($tpl['id'] ?? '') === (string) $selectedWaId))
-                                                <option value="{{ $selectedWaId }}" data-name="{{ $selectedWaName }}" selected>
+                                                @php
+                                                    $savedMeta = is_array($survey->csat_wa_template_meta ?? null) ? json_encode($survey->csat_wa_template_meta, JSON_UNESCAPED_UNICODE) : '';
+                                                @endphp
+                                                <option value="{{ $selectedWaId }}" data-name="{{ $selectedWaName }}" data-meta="{{ e($savedMeta) }}" selected>
                                                     {{ $selectedWaName ?: $selectedWaId }} ({{ __('tersimpan') }})
                                                 </option>
                                             @endif
                                         </select>
                                     </label>
                                     <input type="hidden" name="csat_wa_template_name" id="csat-wa-template-name" value="{{ $selectedWaName }}">
+                                    <input type="hidden" name="csat_wa_template_meta" id="csat-wa-template-meta" value="{{ e(is_array($survey->csat_wa_template_meta ?? null) ? json_encode($survey->csat_wa_template_meta, JSON_UNESCAPED_UNICODE) : '') }}">
                                 </div>
 
                                 <p class="sw-hint" style="margin-top:10px">{{ __('Jika tidak ada yang dipilih, sistem memakai CXP_WA_TEMPLATE_ID / CXP_WA_TEMPLATE_IDS dari konfigurasi server.') }}</p>
@@ -477,6 +490,7 @@
                 const clear = document.getElementById('csat-email-clear');
                 const waSelect = document.getElementById('csat-wa-template-id');
                 const waName = document.getElementById('csat-wa-template-name');
+                const waMeta = document.getElementById('csat-wa-template-meta');
                 const defaultSubject = @json($emailTemplateJs->defaultSubject());
                 const defaultBody = @json($emailTemplateJs->defaultBody());
 
@@ -514,6 +528,7 @@
                     if (!waSelect || !waName) return;
                     const opt = waSelect.options[waSelect.selectedIndex];
                     waName.value = opt ? (opt.dataset.name || '') : '';
+                    if (waMeta) waMeta.value = opt ? (opt.dataset.meta || '') : '';
                 };
 
                 if (waSelect) {

@@ -209,6 +209,7 @@ class CsatTemplateController
             'csat_email_body' => 'nullable|string|max:10000',
             'csat_wa_template_id' => 'nullable|string|max:191',
             'csat_wa_template_name' => 'nullable|string|max:255',
+            'csat_wa_template_meta' => 'nullable|string|max:20000',
         ]);
 
         $questions = [];
@@ -265,8 +266,17 @@ class CsatTemplateController
 
         $waTemplateId = trim((string) $request->input('csat_wa_template_id', ''));
         $waTemplateName = trim((string) $request->input('csat_wa_template_name', ''));
+        $waTemplateMetaRaw = trim((string) $request->input('csat_wa_template_meta', ''));
+        $waTemplateMeta = null;
+        if ($waTemplateMetaRaw !== '') {
+            $decoded = json_decode($waTemplateMetaRaw, true);
+            if (is_array($decoded)) {
+                $waTemplateMeta = $decoded;
+            }
+        }
         $survey->csat_wa_template_id = $waTemplateId !== '' ? $waTemplateId : null;
         $survey->csat_wa_template_name = $survey->csat_wa_template_id !== null && $waTemplateName !== '' ? $waTemplateName : null;
+        $survey->csat_wa_template_meta = $survey->csat_wa_template_id !== null ? $waTemplateMeta : null;
 
         $survey->fill($data);
         $survey->type = 'csat';
