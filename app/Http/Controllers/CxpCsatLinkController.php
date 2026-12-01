@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\CxpSsoException;
 use App\Models\Workspace;
+use App\Services\Csat\CsatEmailTemplate;
 use App\Services\Csat\CsatInvitationService;
 use App\Services\Cxp\{CxpAccountProvisioner, CxpClaimNormalizer, CxpLaunchCodeStore};
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ class CxpCsatLinkController
         CxpAccountProvisioner $provisioner,
         CsatInvitationService $invitations,
         CxpLaunchCodeStore $codes,
+        CsatEmailTemplate $emailTemplate,
     ) {
         $expected = (string) config('cxp.launch_api_key', '');
         if ($expected === '') {
@@ -149,6 +151,17 @@ class CxpCsatLinkController
             ])->header('Cache-Control', 'no-store');
         }
 
+        $invitation->loadMissing(['survey', 'workspace', 'client']);
+
+        $message = [
+            'type' => 'chat',
+            'subject' => $emailTemplate->subjectFor($invitation),
+            'text' => $emailTemplate->plainBodyFor($invitation),
+            'customer_name' => (string) ($invitation->recipient_name ?: $invitation->client?->name ?: ''),
+            'ticket_id' => (string) ($invitation->ticket_id ?: ''),
+            'survey_url' => $invitation->surveyUrl(),
+        ];
+
         Log::info('CXP CSAT link issued', [
             'workspace' => $workspace->code,
             'ticket' => $identity['ticket_id'],
@@ -165,6 +178,7 @@ class CxpCsatLinkController
             'result_url' => null,
             'expires_at' => $invitation->expires_at?->toIso8601String(),
             'created' => $result['created'],
+            'message' => $message,
         ], $result['created'] ? 201 : 200)->header('Cache-Control', 'no-store');
     }
 

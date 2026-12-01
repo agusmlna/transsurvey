@@ -151,6 +151,44 @@ class CxpCsatLinkApiTest extends TestCase
         $this->assertSame(1, Invitation::withoutGlobalScopes()->count());
     }
 
+    public function test_available_link_includes_rendered_chat_message(): void
+    {
+        $response = $this->requestLink($this->payload());
+
+        $response->assertCreated()
+            ->assertJsonPath('message.type', 'chat')
+            ->assertJsonPath('message.customer_name', 'Sari')
+            ->assertJsonPath('message.ticket_id', '075750')
+            ->assertJsonPath('message.survey_url', $response->json('url'));
+
+        $this->assertNotSame('', (string) $response->json('message.subject'));
+        $text = (string) $response->json('message.text');
+        $this->assertStringContainsString('Sari', $text);
+        $this->assertStringContainsString('075750', $text);
+        $this->assertStringContainsString((string) $response->json('url'), $text);
+        $this->assertStringNotContainsString('<p>', $text);
+
+        $reused = $this->requestLink($this->payload())->assertOk();
+        $this->assertSame($text, $reused->json('message.text'));
+    }
+
+    public function test_available_link_message_uses_custom_csat_email_template(): void
+    {
+        $template = Survey::withoutGlobalScopes()->find($this->workspace->default_csat_survey_id);
+        $template->forceFill([
+            'csat_email_subject' => 'Subjek {ticket_id}',
+            'csat_email_body' => "Halo {customer_name} untuk tiket {ticket_id}\n{survey_url}",
+        ])->save();
+
+        $response = $this->requestLink($this->payload())->assertCreated();
+
+        $response->assertJsonPath('message.subject', 'Subjek 075750');
+        $this->assertSame(
+            "Halo Sari untuk tiket 075750\n".$response->json('url'),
+            $response->json('message.text')
+        );
+    }
+
     public function test_expired_link_is_rotated(): void
     {
         $first = $this->requestLink($this->payload())->assertCreated();
