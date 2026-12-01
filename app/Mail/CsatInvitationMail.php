@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Invitation;
+use App\Services\Csat\CsatEmailTemplate;
 use App\Services\Csat\CsatMail;
 use Illuminate\Mail\Mailable;
 
@@ -29,10 +30,14 @@ class CsatInvitationMail extends Mailable
 
     public function build()
     {
-        $ticket = $this->invitation->ticket_id ?: '-';
+        $template = app(CsatEmailTemplate::class);
+        $invitation = $this->invitation->loadMissing(['survey', 'workspace', 'client']);
 
-        return $this->subject("Survei Kepuasan – Tiket {$ticket} / Satisfaction Survey – Ticket {$ticket}")
+        return $this->subject($template->subjectFor($invitation))
             ->view('mail.csat')
-            ->with(['invitation' => $this->invitation]);
+            ->with([
+                'invitation' => $invitation,
+                'customBody' => $template->bodyFor($invitation),
+            ]);
     }
 }

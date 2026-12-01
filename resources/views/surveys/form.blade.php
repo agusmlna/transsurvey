@@ -181,6 +181,108 @@
                             @endunless
                         </div>
 
+                        @if ($isCsat)
+                            @php
+                                $emailTemplate = $emailTemplate ?? app(\App\Services\Csat\CsatEmailTemplate::class);
+                                $waTemplates = $waTemplates ?? [];
+                                $waTemplateError = $waTemplateError ?? null;
+                                $emailUseDefault = old('csat_email_use_default', blank($survey->csat_email_subject) && blank($survey->csat_email_body));
+                                $emailSubjectValue = old('csat_email_subject', $survey->csat_email_subject);
+                                $emailBodyValue = old('csat_email_body', $survey->csat_email_body);
+                                $selectedWaId = old('csat_wa_template_id', $survey->csat_wa_template_id);
+                                $selectedWaName = old('csat_wa_template_name', $survey->csat_wa_template_name);
+                            @endphp
+                            <div class="sw-card" id="csat-email-card">
+                                <h2>{{ __('Template Email CSAT') }}</h2>
+                                <p class="sw-hint">{{ __('Atur subject dan isi email CSAT untuk template ini. Kosongkan atau gunakan default untuk memakai email bawaan TransSurvey.') }}</p>
+
+                                <label class="sw-switch" style="margin-bottom:16px">
+                                    <input type="hidden" name="csat_email_use_default" value="0">
+                                    <input type="checkbox" id="csat-email-default" name="csat_email_use_default" value="1" @checked($emailUseDefault)>
+                                    {{ __('Gunakan email default TransSurvey') }}
+                                </label>
+
+                                <div id="csat-email-fields">
+                                    <div class="sw-grid">
+                                        <label class="full">
+                                            {{ __('Subject email') }}
+                                            <input type="text" name="csat_email_subject" id="csat-email-subject" maxlength="255"
+                                                value="{{ $emailSubjectValue }}"
+                                                placeholder="{{ $emailTemplate->defaultSubject() }}">
+                                        </label>
+
+                                        <label class="full">
+                                            {{ __('Isi email') }}
+                                            <textarea name="csat_email_body" id="csat-email-body" rows="14" maxlength="10000"
+                                                placeholder="{{ __('Tulis isi email CSAT...') }}">{{ $emailBodyValue }}</textarea>
+                                        </label>
+                                    </div>
+
+                                    <div class="sw-chips" style="margin-top:10px">
+                                        <span class="sw-chips-label">{{ __('Isi cepat:') }}</span>
+                                        <button type="button" class="sw-chip" id="csat-email-fill-default">{{ __('Isi wording default (bisa diedit)') }}</button>
+                                        <button type="button" class="sw-chip" id="csat-email-clear">{{ __('Kosongkan') }}</button>
+                                    </div>
+
+                                    <div style="margin-top:14px;padding:14px;border:1px solid #e5e7eb;border-radius:12px;background:#f8fafc">
+                                        <p class="sw-label" style="margin-bottom:8px">{{ __('Variabel otomatis') }}</p>
+                                        <p class="sw-hint" style="margin-bottom:10px">{{ __('Gunakan variabel ini di subject atau isi email. Nilainya akan diisi otomatis saat email dikirim.') }}</p>
+                                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
+                                            @foreach ($emailTemplate->variables() as $key => $meta)
+                                                <div style="padding:8px 10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff">
+                                                    <code style="display:inline-block;font-size:12px;color:#b91c1c;background:#fff1f2;padding:2px 6px;border-radius:6px">{{ '{'.$key.'}' }}</code>
+                                                    <div style="font-size:13px;font-weight:600;margin-top:4px">{{ $meta['label'] }}</div>
+                                                    <div style="font-size:12px;color:#64748b">{{ $meta['description'] }}</div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="sw-card" id="csat-wa-card">
+                                <h2>{{ __('Template WhatsApp CSAT') }}</h2>
+                                <p class="sw-hint">{{ __('Pilih template WhatsApp yang sudah disetujui (approved) di TransCXP. Pilihan ini dipakai saat CSAT dikirim lewat WhatsApp.') }}</p>
+
+                                @if ($waTemplateError)
+                                    <div class="notice" style="margin-bottom:14px">{{ $waTemplateError }}</div>
+                                @endif
+
+                                <div class="sw-grid">
+                                    <label class="full">
+                                        {{ __('Template WhatsApp approved') }}
+                                        <select name="csat_wa_template_id" id="csat-wa-template-id">
+                                            <option value="">{{ __('Gunakan konfigurasi server / default') }}</option>
+                                            @foreach ($waTemplates as $tpl)
+                                                @php
+                                                    $tplId = (string) ($tpl['id'] ?? '');
+                                                    $tplName = (string) ($tpl['name'] ?? '');
+                                                    $tplMeta = collect([
+                                                        $tpl['language'] ?? null,
+                                                        $tpl['category'] ?? null,
+                                                        $tpl['parameter_format'] ?? null,
+                                                    ])->filter(fn ($v) => filled($v))->implode(' · ');
+                                                @endphp
+                                                <option value="{{ $tplId }}"
+                                                    data-name="{{ $tplName }}"
+                                                    @selected((string) $selectedWaId === $tplId)>
+                                                    {{ $tplName }}{{ $tplMeta !== '' ? ' ('.$tplMeta.')' : '' }}
+                                                </option>
+                                            @endforeach
+                                            @if (filled($selectedWaId) && !collect($waTemplates)->contains(fn ($tpl) => (string) ($tpl['id'] ?? '') === (string) $selectedWaId))
+                                                <option value="{{ $selectedWaId }}" data-name="{{ $selectedWaName }}" selected>
+                                                    {{ $selectedWaName ?: $selectedWaId }} ({{ __('tersimpan') }})
+                                                </option>
+                                            @endif
+                                        </select>
+                                    </label>
+                                    <input type="hidden" name="csat_wa_template_name" id="csat-wa-template-name" value="{{ $selectedWaName }}">
+                                </div>
+
+                                <p class="sw-hint" style="margin-top:10px">{{ __('Jika tidak ada yang dipilih, sistem memakai CXP_WA_TEMPLATE_ID / CXP_WA_TEMPLATE_IDS dari konfigurasi server.') }}</p>
+                            </div>
+                        @endif
+
                         <div class="sw-actions">
                             <span></span>
                             <button type="button" class="btn primary"
@@ -361,4 +463,64 @@
 
 @push('scripts')
     <script src="{{ asset('assets/survey-form.js') }}?v={{ filemtime(public_path('assets/survey-form.js')) }}"></script>
+    @if ($isCsat)
+        @php
+            $emailTemplateJs = $emailTemplate ?? app(\App\Services\Csat\CsatEmailTemplate::class);
+        @endphp
+        <script>
+            (() => {
+                const useDefault = document.getElementById('csat-email-default');
+                const fields = document.getElementById('csat-email-fields');
+                const subject = document.getElementById('csat-email-subject');
+                const body = document.getElementById('csat-email-body');
+                const fill = document.getElementById('csat-email-fill-default');
+                const clear = document.getElementById('csat-email-clear');
+                const waSelect = document.getElementById('csat-wa-template-id');
+                const waName = document.getElementById('csat-wa-template-name');
+                const defaultSubject = @json($emailTemplateJs->defaultSubject());
+                const defaultBody = @json($emailTemplateJs->defaultBody());
+
+                const syncEmailState = () => {
+                    const on = !!(useDefault && useDefault.checked);
+                    if (fields) fields.style.opacity = on ? '0.55' : '1';
+                    [subject, body, fill, clear].forEach((el) => {
+                        if (!el) return;
+                        el.disabled = on;
+                    });
+                };
+
+                if (useDefault) {
+                    useDefault.addEventListener('change', syncEmailState);
+                    syncEmailState();
+                }
+
+                if (fill) {
+                    fill.addEventListener('click', () => {
+                        if (subject) subject.value = defaultSubject;
+                        if (body) body.value = defaultBody;
+                        if (useDefault) useDefault.checked = false;
+                        syncEmailState();
+                    });
+                }
+
+                if (clear) {
+                    clear.addEventListener('click', () => {
+                        if (subject) subject.value = '';
+                        if (body) body.value = '';
+                    });
+                }
+
+                const syncWaName = () => {
+                    if (!waSelect || !waName) return;
+                    const opt = waSelect.options[waSelect.selectedIndex];
+                    waName.value = opt ? (opt.dataset.name || '') : '';
+                };
+
+                if (waSelect) {
+                    waSelect.addEventListener('change', syncWaName);
+                    syncWaName();
+                }
+            })();
+        </script>
+    @endif
 @endpush

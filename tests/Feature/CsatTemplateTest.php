@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\CsatInvitationMail;
 use App\Models\{Client, Invitation, Survey, User, Workspace};
 use App\Services\{CurrentWorkspace, ResponseService};
+use App\Services\Csat\CsatEmailTemplate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -339,5 +342,140 @@ class CsatTemplateTest extends TestCase
 
         $this->assertNotNull($response);
         $this->assertSame(2.0, (float) $response->score);
+    }
+
+    public function test_csat_email_wording_can_be_saved_per_template(): void
+    {
+        $template = $this->template();
+
+        $this->asOperation()
+            ->put(route('csat.templates.update', $template), [
+                'title' => $template->title,
+                'status' => 'draft',
+                'version' => $template->version,
+                'csat_email_subject' => 'Subject {ticket_id}',
+                'csat_email_body' => "Halo {customer_name}\nLink: {survey_url}",
+                'questions' => [
+                    [
+                        'text' => 'Seberapa puas Anda?',
+                        'category' => 'Kepuasan',
+                        'type' => 'rating',
+                        'required' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $template->refresh();
+        $this->assertSame('Subject {ticket_id}', $template->csat_email_subject);
+        $this->assertSame("Halo {customer_name}\nLink: {survey_url}", $template->csat_email_body);
+    }
+
+    public function test_csat_email_default_mode_clears_custom_wording(): void
+    {
+        $template = $this->template();
+        $template->forceFill([
+            'csat_email_subject' => 'Custom',
+            'csat_email_body' => 'Body',
+        ])->save();
+
+        $this->asOperation()
+            ->put(route('csat.templates.update', $template), [
+                'title' => $template->title,
+                'status' => 'draft',
+                'version' => $template->version,
+                'csat_email_use_default' => '1',
+                'csat_email_subject' => 'Custom',
+                'csat_email_body' => 'Body',
+                'questions' => [
+                    [
+                        'text' => 'Seberapa puas Anda?',
+                        'category' => 'Kepuasan',
+                        'type' => 'rating',
+                        'required' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $template->refresh();
+        $this->assertNull($template->csat_email_subject);
+        $this->assertNull($template->csat_email_body);
+    }
+
+    public function test_csat_invitation_mail_uses_custom_template_wording(): void
+    {
+        Mail::fake();
+
+        $template = $this->template();
+        $template->forceFill([
+            'csat_email_subject' => 'CSAT {ticket_id} untuk {customer_name}',
+            'csat_email_body' => "Halo {customer_name}\nTiket {ticket_id}\nBuka {survey_url}",
+        ])->save();
+
+        $client = new Client([
+            'name' => 'Klien CSAT',
+            'contact' => 'PIC',
+            'email' => 'csat@example.test',
+            'project' => 'Proyek CSAT',
+            'active' => true,
+        ]);
+        $client->workspace_id = $this->workspace->id;
+        $client->save();
+
+        $token = Str::random(64);
+        $invitation = Invitation::create([
+            'survey_id' => $template->id,
+            'client_id' => $client->id,
+            'token' => $token,
+            'token_hash' => hash('sha256', $token),
+            'recipient_name' => 'Budi',
+            'recipient_email' => 'budi@example.test',
+            'ticket_id' => 'TCK-123',
+        ]);
+
+        $mail = new CsatInvitationMail($invitation);
+        $rendered = $mail->render();
+
+        $this->assertStringContainsString('CSAT TCK-123 untuk Budi', $mail->subject);
+        $this->assertStringContainsString('Halo Budi', $rendered);
+        $this->assertStringContainsString('TCK-123', $rendered);
+        $this->assertStringContainsString($invitation->surveyUrl(), $rendered);
+    }
+
+    public function test_csat_email_default_template_contains_placeholders(): void
+    {
+        $service = app(CsatEmailTemplate::class);
+
+        $this->assertStringContainsString('{ticket_id}', $service->defaultSubject());
+        $this->assertStringContainsString('{customer_name}', $service->defaultBody());
+        $this->assertStringContainsString('{survey_url}', $service->defaultBody());
+    }
+
+    public function test_csat_whatsapp_template_selection_can_be_saved_per_template(): void
+    {
+        $template = $this->template();
+
+        $this->asOperation()
+            ->put(route('csat.templates.update', $template), [
+                'title' => $template->title,
+                'status' => 'draft',
+                'version' => $template->version,
+                'csat_wa_template_id' => 'tpl-approved-123',
+                'csat_wa_template_name' => 'csat_transcosmos_v2',
+                'questions' => [
+                    [
+                        'text' => 'Seberapa puas Anda?',
+                        'category' => 'Kepuasan',
+                        'type' => 'rating',
+                        'required' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $template->refresh();
+        $this->assertSame('tpl-approved-123', $template->csat_wa_template_id);
+        $this->assertSame('csat_transcosmos_v2', $template->csat_wa_template_name);
     }
 }

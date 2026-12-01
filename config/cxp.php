@@ -258,6 +258,7 @@ return [
         'login_path' => env('CXP_WA_LOGIN_PATH', '/api/v2/login-user'),
         'send_path' => env('CXP_WA_SEND_PATH', '/api/v2/messages-template'),
         'status_path' => env('CXP_WA_STATUS_PATH', '/api/v2/messages-template'),
+        'templates_path' => env('CXP_WA_TEMPLATES_PATH', '/api/v2/templates'),
         'template_id' => trim((string) env('CXP_WA_TEMPLATE_ID', '')),
 
         // Override sementara untuk uji pengiriman WA saat APP_URL masih privat.
