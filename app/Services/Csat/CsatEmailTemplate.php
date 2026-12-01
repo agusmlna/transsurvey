@@ -83,6 +83,17 @@ TEXT;
         return $body === null ? null : $this->render($body, $invitation);
     }
 
+    /**
+     * Teks plain untuk kanal chat/API. Selalu mengembalikan string (default
+     * plain text bila template tidak punya body custom).
+     */
+    public function plainBodyFor(Invitation $invitation): string
+    {
+        $body = $this->bodyTemplate($invitation->survey) ?? $this->defaultBody();
+
+        return $this->render($body, $invitation);
+    }
+
     public function render(string $text, Invitation $invitation): string
     {
         $replacements = [];

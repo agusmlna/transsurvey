@@ -37,7 +37,7 @@ Server TransCXP memanggil POST /api/cxp/csat-links
 TransSurvey membuat/mengambil undangan CSAT untuk tiket itu
         │
         ▼
-TransCXP menerima { status, url, result_url, expires_at, created }
+TransCXP menerima { status, url, result_url, expires_at, created, message }
         │
         ├─ status = available → url dikirim ke customer lewat kanal TransCXP
         │
@@ -144,7 +144,15 @@ Tautan baru (`201 Created`):
   "url": "http://10.0.24.118/s/9f2c...",
   "result_url": null,
   "expires_at": "2026-11-19T11:26:51+07:00",
-  "created": true
+  "created": true,
+  "message": {
+    "type": "chat",
+    "subject": "Survei Kepuasan – Tiket 075750 / Satisfaction Survey – Ticket 075750",
+    "text": "Dear Testing Agus,\n\nThank you for contacting us...\nSurvey link: http://10.0.24.118/s/9f2c...",
+    "customer_name": "Testing Agus",
+    "ticket_id": "075750",
+    "survey_url": "http://10.0.24.118/s/9f2c..."
+  }
 }
 ```
 
@@ -180,6 +188,7 @@ lalu mengarahkan ke `/responses/42`. Kode kedaluwarsa sesuai
 | `expires_in` | Umur `result_url` dalam detik. Hanya ada kalau `completed`. |
 | `expires_at` | Masa berlaku tautan form. `null` = tanpa batas (pengaturan workspace). |
 | `created` | `true` kalau undangan baru dibuat, `false` kalau dipakai ulang. |
+| `message` | Ada saat `available`. Berisi wording CSAT yang sudah dirender dari template CSAT default workspace: `type` (`chat`), `subject`, `text` (plain text, siap dipakai di chat TransCXP), `customer_name`, `ticket_id`, `survey_url`. |
 
 Aturan tautan:
 
@@ -318,9 +327,9 @@ yang sama dengan `project.code` pada token/kode. Akun SSO dibuat dengan role
 ## 9. Checklist uji
 
 1. Panggil endpoint dengan `ticket` + `customer.email` yang valid.
-2. Pastikan balasan `201` dan ada `url`.
+2. Pastikan balasan `201` dan ada `url` serta `message.text` (plain text, variabel sudah terisi).
 3. Buka `url` di browser: halaman CSAT harus tampil.
-4. Panggil ulang dengan tiket yang sama: `200`, `created: false`, `url` sama.
+4. Panggil ulang dengan tiket yang sama: `200`, `created: false`, `url` sama, `message` tetap ada.
 5. Pastikan tidak ada email baru yang terkirim (tidak ada baris
    `email_deliveries` baru).
 6. Isi CSAT, lalu panggil lagi: harus `200`, `status: completed`, `url: null`,
