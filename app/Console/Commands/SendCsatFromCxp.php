@@ -92,11 +92,10 @@ class SendCsatFromCxp extends Command
             return self::FAILURE;
         }
 
-        $templateId = $waTemplate->templateId();
-        $waReady = $waClient->isConfigured() && $templateId !== '';
+        $waReady = $waClient->isConfigured();
 
         if ($send && ! $waReady && $router->hasAnyAccount()) {
-            $this->warn('Akun WhatsApp tersedia tetapi CXP_WA_BASE_URL/CXP_WA_TEMPLATE_ID belum lengkap; tiket WhatsApp akan memakai email.');
+            $this->warn('Akun WhatsApp tersedia tetapi CXP_WA_BASE_URL belum lengkap; tiket WhatsApp akan memakai email.');
         }
 
         // Gate autosend: saklar global hanya mengatur jadwal. Run manual tetap
@@ -170,7 +169,7 @@ class SendCsatFromCxp extends Command
         $this->line('Endpoint  : '.$client->statusPath().' (status per workspace, per_page='.$perPage.')');
         $this->line('Workspace : '.count($targets).' diproses');
         $this->line('Snapshot  : cxp_ticket_seen (run pertama = baseline, tidak mengirim)');
-        $this->line('WhatsApp  : '.($waReady ? 'siap (template '.$templateId.')' : 'belum siap, memakai email'));
+        $this->line('WhatsApp  : '.($waReady ? 'siap (template dipilih per template CSAT / konfigurasi server)' : 'belum siap, memakai email'));
         $this->line('Mode      : '.($send ? 'KIRIM' : 'SIMULASI (tidak menulis database)'));
 
         if ($gateAutosend) {
@@ -560,13 +559,26 @@ class SendCsatFromCxp extends Command
         }
 
         try {
+            $templateId = $waTemplate->templateId($workspace, $template);
+            if ($templateId === '') {
+                $counts['wa_belum_siap']++;
+                if ($send) {
+                    $outcome = $invitations->send($workspace, $ticket, $customer, $template, $agent);
+                    $counts[$outcome === CsatInvitationService::OUTCOME_QUEUED ? 'email_fallback' : 'sudah_ada']++;
+                } else {
+                    $counts['email_fallback']++;
+                }
+
+                return 'remember';
+            }
+
             $prepared = $invitations->prepareWhatsApp(
                 $workspace,
                 $ticket,
                 $customer,
                 $template,
                 $senderAuditNumber,
-                $waTemplate->templateId($workspace),
+                $templateId,
                 $agent,
             );
 
@@ -593,7 +605,7 @@ class SendCsatFromCxp extends Command
 
             $result = $waClient->sendTemplate(
                 $account,
-                $waTemplate->templateId($workspace),
+                $templateId,
                 (string) $invitation->recipient_name,
                 $recipientNumber,
                 $components,

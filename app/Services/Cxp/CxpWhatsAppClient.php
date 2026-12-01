@@ -29,6 +29,7 @@ class CxpWhatsAppClient
         private readonly string $statusPath = '/api/v2/messages-template',
         private readonly string $tokenCachePrefix = 'cxp:wa:token:',
         private readonly int $tokenCacheTtl = 43200,
+        private readonly string $templatesPath = '/api/v2/templates',
     ) {}
 
     public static function fromConfig(): self
@@ -43,6 +44,7 @@ class CxpWhatsAppClient
             CxpApiClient::normalizePath((string) ($config['status_path'] ?? ''), '/api/v2/messages-template'),
             (string) ($config['token_cache_prefix'] ?? 'cxp:wa:token:'),
             max(300, (int) ($config['token_cache_ttl'] ?? 43200)),
+            CxpApiClient::normalizePath((string) ($config['templates_path'] ?? ''), '/api/v2/templates'),
         );
     }
 
@@ -64,6 +66,11 @@ class CxpWhatsAppClient
     public function statusPath(): string
     {
         return $this->statusPath;
+    }
+
+    public function templatesPath(): string
+    {
+        return $this->templatesPath;
     }
 
     /**
@@ -239,6 +246,46 @@ class CxpWhatsAppClient
     }
 
     /**
+     * Daftar template WhatsApp yang tersedia pada akun TransCXP.
+     *
+     * @param  array{username: string, password: string, number?: string}  $account
+     * @param  array<string, mixed>  $query
+     * @return array<int, array<string, mixed>>
+     */
+    public function templates(array $account, array $query = []): array
+    {
+        $token = $this->login($account);
+        $response = $this->getTemplates($token, $query);
+
+        if ($response->status() === 401) {
+            $this->forgetToken($account);
+            $token = $this->login($account, true);
+            $response = $this->getTemplates($token, $query);
+        }
+
+        $this->ensureSuccessful($response, 'templates');
+
+        $json = $response->json();
+        $data = is_array($json) ? data_get($json, 'data', $json) : [];
+
+        if (! is_array($data)) {
+            return [];
+        }
+
+        // Be tolerant: some APIs return data.data or paginated shapes.
+        if (array_is_list($data)) {
+            return array_values(array_filter($data, 'is_array'));
+        }
+
+        $nested = data_get($data, 'data');
+        if (is_array($nested) && array_is_list($nested)) {
+            return array_values(array_filter($nested, 'is_array'));
+        }
+
+        return [];
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     private function postSend(string $token, array $payload): Response
@@ -267,6 +314,23 @@ class CxpWhatsAppClient
                 'Tidak bisa terhubung ke API WhatsApp TransCXP.',
                 0,
                 ['base_url' => $this->baseUrl, 'path' => $this->statusPath],
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    private function getTemplates(string $token, array $query = []): Response
+    {
+        try {
+            return $this->request($token)->get($this->baseUrl.$this->templatesPath, $query);
+        } catch (ConnectionException) {
+            throw new CxpApiException(
+                'connection',
+                'Tidak bisa terhubung ke API WhatsApp TransCXP.',
+                0,
+                ['base_url' => $this->baseUrl, 'path' => $this->templatesPath],
             );
         }
     }

@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\CxpApiException;
 use App\Models\{BankQuestion, Survey, Workspace};
+use App\Services\Csat\CsatEmailTemplate;
+use App\Services\Cxp\CxpWhatsAppAccounts;
+use App\Services\Cxp\CxpWhatsAppClient;
 use App\Services\CurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -175,11 +179,17 @@ class CsatTemplateController
 
     private function editor(Survey $survey)
     {
+        $emailTemplate = app(CsatEmailTemplate::class);
+        [$waTemplates, $waTemplateError] = $this->approvedWaTemplates();
+
         return view('surveys.form', [
             'survey' => $survey->load('questions'),
             'bank' => BankQuestion::orderBy('category')->get(),
             'locked' => false,
             'csat' => true,
+            'emailTemplate' => $emailTemplate,
+            'waTemplates' => $waTemplates,
+            'waTemplateError' => $waTemplateError,
         ]);
     }
 
@@ -199,6 +209,11 @@ class CsatTemplateController
             'questions.*.required' => 'nullable|boolean',
             'questions.*.options' => 'nullable|string|max:5000',
             'questions.*.allow_other' => 'nullable|boolean',
+            'csat_email_use_default' => 'nullable|boolean',
+            'csat_email_subject' => 'nullable|string|max:255',
+            'csat_email_body' => 'nullable|string|max:10000',
+            'csat_wa_template_id' => 'nullable|string|max:191',
+            'csat_wa_template_name' => 'nullable|string|max:255',
         ]);
 
         $questions = [];
@@ -227,6 +242,24 @@ class CsatTemplateController
                     && filter_var($question['allow_other'] ?? false, FILTER_VALIDATE_BOOLEAN),
             ];
         }
+
+        $emailTemplate = app(CsatEmailTemplate::class);
+        $useDefaultEmail = filter_var($request->input('csat_email_use_default', false), FILTER_VALIDATE_BOOLEAN);
+        $emailSubject = $emailTemplate->normaliseSubject($request->input('csat_email_subject'));
+        $emailBody = $emailTemplate->normaliseBody($request->input('csat_email_body'));
+
+        if ($useDefaultEmail || ($emailSubject === '' && $emailBody === '')) {
+            $survey->csat_email_subject = null;
+            $survey->csat_email_body = null;
+        } else {
+            $survey->csat_email_subject = $emailSubject !== '' ? $emailSubject : null;
+            $survey->csat_email_body = $emailBody !== '' ? $emailBody : null;
+        }
+
+        $waTemplateId = trim((string) $request->input('csat_wa_template_id', ''));
+        $waTemplateName = trim((string) $request->input('csat_wa_template_name', ''));
+        $survey->csat_wa_template_id = $waTemplateId !== '' ? $waTemplateId : null;
+        $survey->csat_wa_template_name = $survey->csat_wa_template_id !== null && $waTemplateName !== '' ? $waTemplateName : null;
 
         $survey->fill($data);
         $survey->type = 'csat';
@@ -257,5 +290,70 @@ class CsatTemplateController
     private function expiryLabel(Workspace $workspace): string
     {
         return \App\Services\Csat\CsatSettings::label($workspace);
+    }
+
+    /**
+     * @return array{0: array<int, array<string, mixed>>, 1: string|null}
+     */
+    private function approvedWaTemplates(): array
+    {
+        $client = app(CxpWhatsAppClient::class);
+
+        if (! $client->isConfigured()) {
+            return [[], __('CXP_WA_BASE_URL belum diisi. Daftar template WhatsApp tidak dapat dimuat.')];
+        }
+
+        $workspace = $this->workspace();
+        $accounts = app(CxpWhatsAppAccounts::class);
+        $account = $accounts->forWorkspace($workspace);
+
+        if ($account === null) {
+            $codes = $accounts->codes();
+            $account = $codes !== [] ? $accounts->forWorkspace($codes[0]) : null;
+        }
+
+        if (! is_array($account)) {
+            return [[], __('Akun WhatsApp TransCXP untuk workspace ini belum diisi.')];
+        }
+
+        try {
+            $templates = $client->templates($account, ['status' => 'APPROVED']);
+        } catch (CxpApiException|\Throwable $e) {
+            report($e);
+
+            return [[], __('Daftar template WhatsApp tidak dapat dimuat. Coba lagi atau pilih template secara manual.')];
+        }
+
+        $approved = [];
+        foreach ($templates as $template) {
+            if (! is_array($template)) {
+                continue;
+            }
+
+            $status = strtoupper(trim((string) ($template['status'] ?? '')));
+            if ($status !== '' && $status !== 'APPROVED') {
+                continue;
+            }
+
+            $id = trim((string) ($template['id'] ?? $template['template_id'] ?? ''));
+            $name = trim((string) ($template['name'] ?? $template['template_name'] ?? ''));
+
+            if ($id === '' || $name === '') {
+                continue;
+            }
+
+            $approved[] = [
+                'id' => $id,
+                'name' => $name,
+                'language' => trim((string) ($template['language'] ?? $template['language_code'] ?? '')),
+                'category' => trim((string) ($template['category'] ?? '')),
+                'parameter_format' => trim((string) ($template['parameter_format'] ?? '')),
+                'components' => is_array($template['components'] ?? null) ? $template['components'] : [],
+            ];
+        }
+
+        usort($approved, fn ($a, $b) => strcmp((string) $a['name'], (string) $b['name']));
+
+        return [$approved, null];
     }
 }

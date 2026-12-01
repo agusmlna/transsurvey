@@ -54,11 +54,11 @@ class CsatManualSender
             ]);
         }
 
-        $templateId = $this->waTemplate->templateId($workspace);
+        $templateId = $this->waTemplate->templateId($workspace, $template);
 
         if ($templateId === '') {
             throw ValidationException::withMessages([
-                'template_id' => __('ID template WhatsApp belum diisi pada konfigurasi server.'),
+                'template_id' => __('Template WhatsApp CSAT belum dipilih. Pilih template approved di halaman edit template CSAT.'),
             ]);
         }
 

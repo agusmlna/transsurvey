@@ -14,6 +14,18 @@
             ? $invitation->expires_at->copy()->timezone('Asia/Jakarta')->locale('en')->translatedFormat('j F Y, H:i').' WIB'
             : 'No time limit';
 
+        $customBody = isset($customBody) && is_string($customBody) && trim($customBody) !== '' ? $customBody : null;
+        $customBodyHtml = null;
+        if ($customBody !== null) {
+            $escaped = e($customBody);
+            $linked = preg_replace_callback(
+                '/https?:\/\/[^\s<]+/i',
+                fn ($m) => '<a href="'.e($m[0]).'" style="color:#c8102e;word-break:break-all">'.e($m[0]).'</a>',
+                $escaped
+            );
+            $customBodyHtml = nl2br($linked ?? $escaped);
+        }
+
         // Inggris tampil lebih dulu, lalu garis pemisah dan versi Indonesia.
         $sections = [
             'en' => [
@@ -56,51 +68,55 @@
     @endphp
 
     <div style="max-width:620px;margin:0 auto;padding:24px;font-family:Arial,sans-serif;font-size:15px;color:#263e46;line-height:1.7">
-        @foreach (['en', 'id'] as $lang)
-            @php($s = $sections[$lang])
+        @if ($customBodyHtml !== null)
+            <div style="margin:0;white-space:normal;word-break:break-word">{!! $customBodyHtml !!}</div>
+        @else
+            @foreach (['en', 'id'] as $lang)
+                @php($s = $sections[$lang])
 
-            <p style="margin:0 0 14px">{{ $s['greeting'] }}</p>
+                <p style="margin:0 0 14px">{{ $s['greeting'] }}</p>
 
-            @foreach ($s['intro'] as $paragraph)
-                <p style="margin:0 0 14px">{{ $paragraph }}</p>
+                @foreach ($s['intro'] as $paragraph)
+                    <p style="margin:0 0 14px">{{ $paragraph }}</p>
+                @endforeach
+
+                <p style="margin:18px 0">
+                    <a href="{{ $surveyUrl }}" style="display:inline-block;padding:11px 22px;background:#c8102e;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:6px">{{ $s['button'] }}</a>
+                </p>
+
+                <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 14px;background:#f8fafc;border-radius:8px">
+                    <tr>
+                        <td style="padding:8px 14px;color:#64748b;width:150px">{{ $s['labels']['ticket'] }}</td>
+                        <td style="padding:8px 14px;font-weight:bold">{{ $ticket }}</td>
+                    </tr>
+                    @if (filled($invitation->ticket_status))
+                        <tr>
+                            <td style="padding:8px 14px;color:#64748b">{{ $s['labels']['status'] }}</td>
+                            <td style="padding:8px 14px">{{ $invitation->ticket_status }}</td>
+                        </tr>
+                    @endif
+                    @if (filled($invitation->channel))
+                        <tr>
+                            <td style="padding:8px 14px;color:#64748b">{{ $s['labels']['channel'] }}</td>
+                            <td style="padding:8px 14px">{{ $invitation->channel }}</td>
+                        </tr>
+                    @endif
+                </table>
+
+                <p style="margin:0 0 14px">
+                    {{ $s['labels']['link'] }}: <a href="{{ $surveyUrl }}" style="color:#c8102e;word-break:break-all">{{ $surveyUrl }}</a><br>
+                    {{ $s['labels']['valid'] }}: {{ $s['valid'] }}
+                </p>
+
+                <p style="margin:0 0 14px;font-style:italic;color:#475569">{{ $s['note'] }}</p>
+
+                <p style="margin:0">{{ $s['sign'][0] }}<br>{{ $s['sign'][1] }}</p>
+
+                @if ($lang === 'en')
+                    <hr style="border:0;border-top:1px solid #cbd5e1;margin:32px 0">
+                @endif
             @endforeach
-
-            <p style="margin:18px 0">
-                <a href="{{ $surveyUrl }}" style="display:inline-block;padding:11px 22px;background:#c8102e;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:6px">{{ $s['button'] }}</a>
-            </p>
-
-            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 14px;background:#f8fafc;border-radius:8px">
-                <tr>
-                    <td style="padding:8px 14px;color:#64748b;width:150px">{{ $s['labels']['ticket'] }}</td>
-                    <td style="padding:8px 14px;font-weight:bold">{{ $ticket }}</td>
-                </tr>
-                @if (filled($invitation->ticket_status))
-                    <tr>
-                        <td style="padding:8px 14px;color:#64748b">{{ $s['labels']['status'] }}</td>
-                        <td style="padding:8px 14px">{{ $invitation->ticket_status }}</td>
-                    </tr>
-                @endif
-                @if (filled($invitation->channel))
-                    <tr>
-                        <td style="padding:8px 14px;color:#64748b">{{ $s['labels']['channel'] }}</td>
-                        <td style="padding:8px 14px">{{ $invitation->channel }}</td>
-                    </tr>
-                @endif
-            </table>
-
-            <p style="margin:0 0 14px">
-                {{ $s['labels']['link'] }}: <a href="{{ $surveyUrl }}" style="color:#c8102e;word-break:break-all">{{ $surveyUrl }}</a><br>
-                {{ $s['labels']['valid'] }}: {{ $s['valid'] }}
-            </p>
-
-            <p style="margin:0 0 14px;font-style:italic;color:#475569">{{ $s['note'] }}</p>
-
-            <p style="margin:0">{{ $s['sign'][0] }}<br>{{ $s['sign'][1] }}</p>
-
-            @if ($lang === 'en')
-                <hr style="border:0;border-top:1px solid #cbd5e1;margin:32px 0">
-            @endif
-        @endforeach
+        @endif
     </div>
 </body>
 

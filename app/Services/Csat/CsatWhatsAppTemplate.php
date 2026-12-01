@@ -3,6 +3,7 @@
 namespace App\Services\Csat;
 
 use App\Models\Invitation;
+use App\Models\Survey;
 use App\Models\Workspace;
 
 /**
@@ -55,8 +56,13 @@ class CsatWhatsAppTemplate
         return $components;
     }
 
-    public function templateId(Workspace|string|int|null $workspace = null): string
+    public function templateId(Workspace|string|int|null $workspace = null, ?Survey $template = null): string
     {
+        $selected = trim((string) ($template?->csat_wa_template_id ?? ''));
+        if ($selected !== '') {
+            return $selected;
+        }
+
         $code = $workspace instanceof Workspace
             ? (string) $workspace->code
             : trim((string) $workspace);
