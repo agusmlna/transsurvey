@@ -241,7 +241,13 @@
                             </div>
 
                             <div class="sw-card" id="csat-wa-card">
-                                <h2>{{ __('Template WhatsApp CSAT') }}</h2>
+                                <div class="sw-wa-head">
+                                    <h2>{{ __('Template WhatsApp CSAT') }}</h2>
+                                    <button type="button" class="sw-help-trigger" data-csat-wa-help-open
+                                        aria-haspopup="dialog" aria-controls="csat-wa-help-dialog"
+                                        aria-label="{{ __('Lihat panduan parameter template WhatsApp') }}"
+                                        title="{{ __('Panduan parameter') }}">?</button>
+                                </div>
                                 <p class="sw-hint">{{ __('Pilih template WhatsApp yang sudah disetujui (approved) di TransCXP. Pilihan ini dipakai saat CSAT dikirim lewat WhatsApp.') }}</p>
 
                                 @if ($waTemplateError)
@@ -294,6 +300,91 @@
 
                                 <p class="sw-hint" style="margin-top:10px">{{ __('Jika tidak ada yang dipilih, sistem memakai CXP_WA_TEMPLATE_ID / CXP_WA_TEMPLATE_IDS dari konfigurasi server.') }}</p>
                             </div>
+
+                            <dialog id="csat-wa-help-dialog" class="sw-help-dialog" aria-labelledby="csat-wa-help-title"
+                                aria-describedby="csat-wa-help-intro">
+                                @php
+                                    $waHelpParams = [
+                                        '{customer_name}' => __('Nama customer dari tiket. Bisa kosong bila tiket tidak punya nama.'),
+                                        '{survey_url}' => __('Tautan unik survei CSAT untuk tiket ini.'),
+                                        '{ticket_id}' => __('Nomor tiket dari TransCXP.'),
+                                        '{project_name}' => __('Nama workspace/project TransSurvey.'),
+                                        '{project_code}' => __('Kode project TransCXP (id_project).'),
+                                    ];
+                                    $waHelpAliases = [
+                                        '{name}, {customername}, {nama}' => 'customer_name',
+                                        '{link}, {url}, {surveyurl}' => 'survey_url',
+                                        '{ticket}, {ticketid}' => 'ticket_id',
+                                    ];
+                                    $waHelpPositions = [
+                                        '{{1}}' => 'customer_name',
+                                        '{{2}}' => 'survey_url',
+                                        '{{3}}' => 'ticket_id',
+                                        '{{4}}' => 'project_name',
+                                        '{{5}}' => 'project_code',
+                                    ];
+                                @endphp
+                                <div class="sw-help-header">
+                                    <div>
+                                        <span class="sw-help-eyebrow">{{ __('TransSurvey') }}</span>
+                                        <h2 id="csat-wa-help-title">{{ __('Panduan parameter template WhatsApp') }}</h2>
+                                    </div>
+                                    <button type="button" class="sw-help-close" data-csat-wa-help-close
+                                        aria-label="{{ __('Tutup') }}" autofocus>×</button>
+                                </div>
+                                <div class="sw-help-body">
+                                    <p id="csat-wa-help-intro">
+                                        {{ __('Gunakan parameter di bawah saat membuat atau menyunting template WA di TransCXP. Nilainya diisi otomatis oleh TransSurvey saat CSAT dikirim.') }}
+                                    </p>
+
+                                    <div class="sw-help-grid">
+                                        <section class="sw-help-section">
+                                            <h3>{{ __('Parameter tersedia') }}</h3>
+                                            <dl class="sw-help-list">
+                                                @foreach ($waHelpParams as $param => $description)
+                                                    <div>
+                                                        <dt><code>{{ $param }}</code></dt>
+                                                        <dd>{{ $description }}</dd>
+                                                    </div>
+                                                @endforeach
+                                            </dl>
+                                        </section>
+
+                                        <section class="sw-help-section">
+                                            <h3>{{ __('Alias yang dikenali') }}</h3>
+                                            <dl class="sw-help-list">
+                                                @foreach ($waHelpAliases as $alias => $target)
+                                                    <div>
+                                                        <dt><code>{{ $alias }}</code></dt>
+                                                        <dd>{{ __('diisi sebagai') }} <code>{{ $target }}</code></dd>
+                                                    </div>
+                                                @endforeach
+                                            </dl>
+
+                                            <h3 style="margin-top:16px">{{ __('Parameter posisi') }}</h3>
+                                            <dl class="sw-help-list">
+                                                @foreach ($waHelpPositions as $param => $target)
+                                                    <div>
+                                                        <dt><code>{{ $param }}</code></dt>
+                                                        <dd>{{ __('diisi sebagai') }} <code>{{ $target }}</code></dd>
+                                                    </div>
+                                                @endforeach
+                                            </dl>
+                                        </section>
+                                    </div>
+
+                                    <p class="sw-help-note">
+                                        {{ __('Tanpa override CXP_WA_TEMPLATE_PARAMS, template dengan satu parameter body diisi survey_url. Parameter ke-5 baru terisi bila CXP_WA_TEMPLATE_PARAMS diatur.') }}
+                                        {{ __('Parameter di luar daftar akan dikirim kosong. Template tanpa parameter body juga didukung.') }}
+                                    </p>
+                                    <p class="sw-help-note">
+                                        {{ __('Template wajib APPROVED di TransCXP. Setelah memilih atau mengganti template, klik Simpan agar metadata parameter tersimpan dan pengiriman tidak gagal.') }}
+                                    </p>
+                                </div>
+                                <div class="sw-help-footer">
+                                    <button type="button" class="btn primary" data-csat-wa-help-close>{{ __('Mengerti') }}</button>
+                                </div>
+                            </dialog>
                         @endif
 
                         <div class="sw-actions">
@@ -534,6 +625,28 @@
                 if (waSelect) {
                     waSelect.addEventListener('change', syncWaName);
                     syncWaName();
+                }
+
+                const waHelpDialog = document.getElementById('csat-wa-help-dialog');
+                const waHelpOpen = document.querySelector('[data-csat-wa-help-open]');
+
+                if (waHelpDialog && waHelpOpen) {
+                    waHelpOpen.addEventListener('click', () => {
+                        if (typeof waHelpDialog.showModal === 'function') {
+                            if (!waHelpDialog.open) waHelpDialog.showModal();
+                        } else {
+                            waHelpDialog.setAttribute('open', 'open');
+                        }
+                    });
+
+                    waHelpDialog.querySelectorAll('[data-csat-wa-help-close]').forEach((button) => {
+                        button.addEventListener('click', () => {
+                            if (typeof waHelpDialog.close === 'function') waHelpDialog.close();
+                            else waHelpDialog.removeAttribute('open');
+                        });
+                    });
+
+                    waHelpDialog.addEventListener('close', () => waHelpOpen.focus());
                 }
             })();
         </script>

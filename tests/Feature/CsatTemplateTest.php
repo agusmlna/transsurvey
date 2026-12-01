@@ -452,6 +452,25 @@ class CsatTemplateTest extends TestCase
         $this->assertStringContainsString('{survey_url}', $service->defaultBody());
     }
 
+    public function test_csat_whatsapp_parameter_help_is_available_in_editor(): void
+    {
+        $template = $this->template();
+
+        $this->asOperation()
+            ->get(route('csat.templates.edit', $template))
+            ->assertOk()
+            ->assertSee('csat-wa-help-dialog', false)
+            ->assertSee('Panduan parameter template WhatsApp')
+            ->assertSee('{customer_name}')
+            ->assertSee('{survey_url}')
+            ->assertSee('{ticket_id}')
+            ->assertSee('{project_name}')
+            ->assertSee('{project_code}')
+            ->assertSee('{{1}}')
+            ->assertSee('{customername}')
+            ->assertSee('APPROVED');
+    }
+
     public function test_csat_whatsapp_template_selection_can_be_saved_per_template(): void
     {
         $template = $this->template();

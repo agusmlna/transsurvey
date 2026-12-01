@@ -572,6 +572,204 @@
     }
 }
 
+/* ---------- Bantuan parameter WhatsApp ---------- */
+.sw-wa-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sw-help-trigger {
+    display: grid;
+    place-items: center;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 50%;
+    background: #fff;
+    color: #be123c;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.sw-help-trigger:hover {
+    background: #fff1f2;
+    border-color: #fda4af;
+}
+
+.sw-help-trigger:focus-visible,
+.sw-help-close:focus-visible {
+    outline: 3px solid #fda4af;
+    outline-offset: 2px;
+}
+
+.sw-help-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(760px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 18px;
+    color: #243447;
+    background: #fff;
+    box-shadow: 0 24px 80px #0f172a40;
+    overflow: auto;
+    text-align: left;
+}
+
+.sw-help-dialog::backdrop {
+    background: rgb(15 23 42 / 52%);
+    backdrop-filter: blur(3px);
+}
+
+.sw-help-dialog[open] {
+    animation: sw-help-appear 0.18s ease-out;
+}
+
+.sw-help-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 22px 26px;
+    border-bottom: 1px solid #eef0f4;
+}
+
+.sw-help-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #be123c;
+}
+
+.sw-help-header h2 {
+    font-size: 22px;
+    margin: 5px 0 0;
+}
+
+.sw-help-close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #475569;
+    font-family: inherit;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.sw-help-body {
+    padding: 20px 26px;
+}
+
+.sw-help-body > p:first-child {
+    margin: 0 0 18px;
+    font-size: 14px;
+    color: #64748b;
+    line-height: 1.6;
+}
+
+.sw-help-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+
+.sw-help-section h3 {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 8px;
+    color: #334155;
+}
+
+.sw-help-list {
+    margin: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.sw-help-list > div {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    gap: 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.sw-help-list > div:last-child {
+    border-bottom: 0;
+}
+
+.sw-help-list > div:nth-child(odd) {
+    background: #f8fafc;
+}
+
+.sw-help-list dt {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.6;
+}
+
+.sw-help-list dt code {
+    color: #b91c1c;
+    background: #fff1f2;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.sw-help-list dd {
+    margin: 0;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.sw-help-note {
+    margin: 14px 0 0;
+    padding: 13px 15px;
+    border-radius: 10px;
+    background: #fff1f2;
+    color: #9f1239;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.sw-help-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 26px;
+    border-top: 1px solid #eef0f4;
+}
+
+@keyframes sw-help-appear {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
 /* ---------- Responsif ---------- */
 @media (max-width: 1100px) {
     .sw-layout {
@@ -586,12 +784,24 @@
 @media (max-width: 640px) {
 
     .sw-grid,
-    .sw-status {
+    .sw-status,
+    .sw-help-grid {
         grid-template-columns: 1fr;
     }
 
-    .sw-review dl {
+    .sw-review dl,
+    .sw-help-list > div {
         grid-template-columns: 1fr;
+    }
+
+    .sw-help-list > div {
+        gap: 4px;
+    }
+
+    .sw-help-header,
+    .sw-help-body,
+    .sw-help-footer {
+        padding: 16px 18px;
     }
 
     .sw-card {
@@ -600,7 +810,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sw-panel {
+    .sw-panel,
+    .sw-help-dialog[open] {
         animation: none;
     }
 }
