@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Mail\SurveyCompletedMail;
 use App\Models\AdminSurveyNotification;
+use App\Services\SurveyCompletionNotifier;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Queue\Queueable;
@@ -34,13 +35,12 @@ class SendSurveyCompletionEmail implements ShouldQueue
         // Recipients are re-checked at delivery time: roles, email, workspace membership,
         // or the configured address list may have changed since the response arrived.
         if ($isCsat) {
-            $roles = config('survey.csat_notification_roles', ['operation', 'superadmin']);
+            $roles = SurveyCompletionNotifier::csatNotificationRoles();
             $recipientValid = $notification->user_id !== null
                 && $admin !== null
                 && in_array($admin->role, $roles, true)
                 && $admin->email === $notification->recipient_email
-                && ($admin->role !== 'operation'
-                    || $admin->workspaces()->whereKey($response?->workspace_id)->exists());
+                && $admin->workspaces()->whereKey($response?->workspace_id)->exists();
         } else {
             $recipientValid = $notification->user_id === null
                 ? in_array(strtolower($notification->recipient_email), config('survey.completion_recipients', []), true)

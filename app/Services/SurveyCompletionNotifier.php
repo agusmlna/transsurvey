@@ -8,6 +8,26 @@ use Illuminate\Support\Facades\{DB, Log};
 
 class SurveyCompletionNotifier
 {
+    /**
+     * CSAT completion notification is internal to the response workspace.
+     * Superadmin is deliberately excluded (legacy satisfaction survey is unaffected).
+     */
+    public const CSAT_NOTIFICATION_ROLES = ['operation'];
+
+    /**
+     * Effective CSAT roles: configured roles intersected with the allowed set.
+     * Keeping this shared prevents a queued notification from being delivered
+     * to a role that is no longer allowed at send time.
+     *
+     * @return array<int, string>
+     */
+    public static function csatNotificationRoles(): array
+    {
+        $configured = (array) config('survey.csat_notification_roles', self::CSAT_NOTIFICATION_ROLES);
+
+        return array_values(array_intersect($configured, self::CSAT_NOTIFICATION_ROLES));
+    }
+
     // Called inside the response transaction: rollback also removes these records.
     public function record(SurveyResponse $response): void
     {
@@ -43,15 +63,14 @@ class SurveyCompletionNotifier
     }
 
     /**
-     * Penerima notifikasi CSAT: operation pada workspace respons, plus role lain
-     * yang diizinkan (secara default juga superadmin selama masa uji).
-     * Admin legacy tidak pernah menerima notifikasi CSAT.
+     * Penerima notifikasi CSAT: hanya operation pada workspace respons.
+     * Superadmin dan admin legacy tidak pernah menerima notifikasi CSAT.
      *
      * @return array<string, int> [email => user id]
      */
     public function csatRecipients(SurveyResponse $response): array
     {
-        $roles = config('survey.csat_notification_roles', ['operation', 'superadmin']);
+        $roles = self::csatNotificationRoles();
         $recipients = [];
 
         if (in_array('operation', $roles, true)) {
@@ -61,14 +80,6 @@ class SurveyCompletionNotifier
                 ->get();
 
             foreach ($operations as $user) {
-                if (filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
-                    $recipients[$user->email] = $user->id;
-                }
-            }
-        }
-
-        if (in_array('superadmin', $roles, true)) {
-            foreach (User::where('role', 'superadmin')->get() as $user) {
                 if (filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
                     $recipients[$user->email] = $user->id;
                 }

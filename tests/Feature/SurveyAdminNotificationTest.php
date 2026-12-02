@@ -87,6 +87,21 @@ class SurveyAdminNotificationTest extends TestCase
         Mail::assertNotSent(SurveyCompletedMail::class, fn ($mail) => $mail->hasTo('admin@example.test'));
     }
 
+    public function test_legacy_survey_notification_keeps_configured_superadmin_recipient(): void
+    {
+        // CSAT no longer notifies superadmin, but the legacy satisfaction survey
+        // must keep using its configured completion recipients unchanged.
+        $superadmin = $this->admin('superadmin@example.test', 'superadmin');
+        config(['survey.completion_recipients' => [$superadmin->email]]);
+
+        $this->submit($this->invitation());
+        $notification = AdminSurveyNotification::firstOrFail();
+        (new SendSurveyCompletionEmail($notification->id))->handle();
+
+        Mail::assertSent(SurveyCompletedMail::class, 1);
+        Mail::assertSent(SurveyCompletedMail::class, fn ($mail) => $mail->hasTo($superadmin->email));
+    }
+
     public function test_configured_recipient_removed_before_delivery_is_skipped(): void
     {
         config(['survey.completion_recipients' => ['gunawan@trans-cosmos.co.id']]);

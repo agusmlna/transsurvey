@@ -387,7 +387,7 @@ class CsatSendTest extends TestCase
         $this->assertSame(0, SurveyResponse::where('invitation_id', $invitation->id)->count());
     }
 
-    public function test_csat_notifications_go_to_workspace_operation_and_superadmin_only(): void
+    public function test_csat_completion_notification_goes_to_workspace_operation_only(): void
     {
         $superadmin = $this->user('superadmin');
         $legacyAdmin = $this->user('admin');
@@ -403,10 +403,10 @@ class CsatSendTest extends TestCase
             'answers' => [$question->id => ['value' => '2', 'comment' => 'Kurang cepat.']],
         ]);
 
-        Queue::assertPushed(SendSurveyCompletionEmail::class, 2);
-        $this->assertSame(2, AdminSurveyNotification::count());
+        Queue::assertPushed(SendSurveyCompletionEmail::class, 1);
+        $this->assertSame(1, AdminSurveyNotification::count());
         $this->assertDatabaseHas('admin_survey_notifications', ['recipient_email' => $this->operation->email]);
-        $this->assertDatabaseHas('admin_survey_notifications', ['recipient_email' => $superadmin->email]);
+        $this->assertDatabaseMissing('admin_survey_notifications', ['recipient_email' => $superadmin->email]);
         $this->assertDatabaseMissing('admin_survey_notifications', ['recipient_email' => $legacyAdmin->email]);
         $this->assertDatabaseMissing('admin_survey_notifications', ['recipient_email' => $otherOperation->email]);
 
@@ -414,14 +414,39 @@ class CsatSendTest extends TestCase
             (new SendSurveyCompletionEmail($notification->id))->handle();
         }
 
-        Mail::assertSent(SurveyCompletedMail::class, 2);
+        Mail::assertSent(SurveyCompletedMail::class, 1);
         Mail::assertSent(SurveyCompletedMail::class, fn ($mail) => $mail->hasTo($this->operation->email));
-        Mail::assertSent(SurveyCompletedMail::class, fn ($mail) => $mail->hasTo($superadmin->email));
+        Mail::assertNotSent(SurveyCompletedMail::class, fn ($mail) => $mail->hasTo($superadmin->email));
         Mail::assertNotSent(SurveyCompletedMail::class, fn ($mail) => $mail->hasTo($legacyAdmin->email));
 
         $html = (new SurveyCompletedMail($response->load(['invitation', 'client', 'survey']), 'Operation'))->render();
         $this->assertStringContainsString('Respons CSAT sudah diterima', $html);
         $this->assertStringContainsString('TCK-1', $html);
+    }
+
+    public function test_queued_csat_notification_to_superadmin_is_skipped_at_delivery(): void
+    {
+        $superadmin = $this->user('superadmin');
+        $template = $this->template();
+        $invitation = $this->invitationFor($template);
+        $question = $template->questions()->sole();
+
+        $response = app(ResponseService::class)->save($invitation, [
+            'answers' => [$question->id => ['value' => '5']],
+        ]);
+
+        // Simulates a notification queued before the superadmin exclusion was deployed.
+        $notification = AdminSurveyNotification::create([
+            'survey_response_id' => $response->id,
+            'user_id' => $superadmin->id,
+            'recipient_email' => $superadmin->email,
+            'status' => 'pending',
+        ]);
+
+        (new SendSurveyCompletionEmail($notification->id))->handle();
+
+        $this->assertSame('skipped', $notification->fresh()->status);
+        Mail::assertNotSent(SurveyCompletedMail::class, fn ($mail) => $mail->hasTo($superadmin->email));
     }
 
     public function test_csat_invitations_are_hidden_from_client_invitation_list(): void
