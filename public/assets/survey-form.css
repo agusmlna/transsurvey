@@ -665,6 +665,23 @@
     color: #94a3b8;
 }
 
+.sw-wa-carousel-card {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.sw-wa-carousel-card-title {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
 /* ---------- Bantuan parameter WhatsApp ---------- */
 .sw-wa-head {
     display: flex;

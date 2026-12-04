@@ -673,6 +673,22 @@
                     let bodyText = '';
                     let hasContent = false;
 
+                    const appendButtons = (target, component) => {
+                        const buttons = Array.isArray(component.buttons) ? component.buttons : [];
+                        const labels = buttons
+                            .map((button) => (button && typeof button === 'object' && typeof button.text === 'string')
+                                ? button.text.trim()
+                                : '')
+                            .filter((label) => label !== '');
+
+                        if (labels.length > 0) {
+                            const wrap = waPreviewElement('div', 'sw-wa-bubble-buttons');
+                            labels.forEach((label) => wrap.appendChild(waPreviewElement('span', 'sw-wa-bubble-button', label)));
+                            target.appendChild(wrap);
+                            hasContent = true;
+                        }
+                    };
+
                     components.forEach((component) => {
                         const type = String(component.type || '').toUpperCase();
 
@@ -709,19 +725,69 @@
                         }
 
                         if (type === 'BUTTONS') {
-                            const buttons = Array.isArray(component.buttons) ? component.buttons : [];
-                            const labels = buttons
-                                .map((button) => (button && typeof button === 'object' && typeof button.text === 'string')
-                                    ? button.text.trim()
-                                    : '')
-                                .filter((label) => label !== '');
+                            appendButtons(bubble, component);
+                            return;
+                        }
 
-                            if (labels.length > 0) {
-                                const wrap = waPreviewElement('div', 'sw-wa-bubble-buttons');
-                                labels.forEach((label) => wrap.appendChild(waPreviewElement('span', 'sw-wa-bubble-button', label)));
-                                bubble.appendChild(wrap);
-                                hasContent = true;
-                            }
+                        if (type === 'CAROUSEL') {
+                            const cards = Array.isArray(component.cards) ? component.cards : [];
+                            cards.forEach((card, index) => {
+                                const cardComponents = Array.isArray(card?.components)
+                                    ? card.components.filter((item) => item && typeof item === 'object')
+                                    : [];
+                                if (cardComponents.length === 0) return;
+
+                                const cardEl = waPreviewElement('div', 'sw-wa-carousel-card');
+                                cardEl.appendChild(waPreviewElement('p', 'sw-wa-carousel-card-title', @json(__('Kartu')) + ' ' + (index + 1)));
+                                let cardHasContent = false;
+
+                                cardComponents.forEach((cardComponent) => {
+                                    const cardType = String(cardComponent.type || '').toUpperCase();
+
+                                    if (cardType === 'HEADER') {
+                                        const text = typeof cardComponent.text === 'string' ? cardComponent.text.trim() : '';
+                                        if (text !== '') {
+                                            cardEl.appendChild(waPreviewElement('p', 'sw-wa-bubble-header', text));
+                                            cardHasContent = true;
+                                        } else if (cardComponent.format) {
+                                            const label = @json(__('Header media'));
+                                            cardEl.appendChild(waPreviewElement('p', 'sw-wa-bubble-media', label + ': ' + String(cardComponent.format).toUpperCase()));
+                                            cardHasContent = true;
+                                        }
+                                        return;
+                                    }
+
+                                    if (cardType === 'BODY') {
+                                        const text = typeof cardComponent.text === 'string' ? cardComponent.text.trim() : '';
+                                        if (text !== '') {
+                                            cardEl.appendChild(waPreviewElement('p', 'sw-wa-bubble-text', text));
+                                            bodyText += (bodyText ? '\n' : '') + text;
+                                            cardHasContent = true;
+                                        }
+                                        return;
+                                    }
+
+                                    if (cardType === 'BUTTONS') {
+                                        const buttons = Array.isArray(cardComponent.buttons) ? cardComponent.buttons : [];
+                                        const labels = buttons
+                                            .map((button) => (button && typeof button === 'object' && typeof button.text === 'string')
+                                                ? button.text.trim()
+                                                : '')
+                                            .filter((label) => label !== '');
+                                        if (labels.length > 0) {
+                                            const wrap = waPreviewElement('div', 'sw-wa-bubble-buttons');
+                                            labels.forEach((label) => wrap.appendChild(waPreviewElement('span', 'sw-wa-bubble-button', label)));
+                                            cardEl.appendChild(wrap);
+                                            cardHasContent = true;
+                                        }
+                                    }
+                                });
+
+                                if (cardHasContent) {
+                                    bubble.appendChild(cardEl);
+                                    hasContent = true;
+                                }
+                            });
                         }
                     });
 
