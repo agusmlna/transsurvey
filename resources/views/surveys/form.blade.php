@@ -255,45 +255,66 @@
                                 @endif
 
                                 <div class="sw-grid">
-                                    <label class="full">
-                                        {{ __('Template WhatsApp approved') }}
-                                        <select name="csat_wa_template_id" id="csat-wa-template-id">
-                                            <option value="">{{ __('Gunakan konfigurasi server / default') }}</option>
-                                            @foreach ($waTemplates as $tpl)
-                                                @php
-                                                    $tplId = (string) ($tpl['id'] ?? '');
-                                                    $tplName = (string) ($tpl['name'] ?? '');
-                                                    $tplMeta = collect([
-                                                        $tpl['language'] ?? null,
-                                                        $tpl['category'] ?? null,
-                                                        $tpl['parameter_format'] ?? null,
-                                                    ])->filter(fn ($v) => filled($v))->implode(' · ');
-                                                    $tplJson = json_encode([
-                                                        'id' => $tplId,
-                                                        'name' => $tplName,
-                                                        'language' => $tpl['language'] ?? null,
-                                                        'category' => $tpl['category'] ?? null,
-                                                        'parameter_format' => $tpl['parameter_format'] ?? null,
-                                                        'components' => $tpl['components'] ?? [],
-                                                    ], JSON_UNESCAPED_UNICODE);
-                                                @endphp
-                                                <option value="{{ $tplId }}"
-                                                    data-name="{{ $tplName }}"
-                                                    data-meta="{{ $tplJson }}"
-                                                    @selected((string) $selectedWaId === $tplId)>
-                                                    {{ $tplName }}{{ $tplMeta !== '' ? ' ('.$tplMeta.')' : '' }}
-                                                </option>
-                                            @endforeach
-                                            @if (filled($selectedWaId) && !collect($waTemplates)->contains(fn ($tpl) => (string) ($tpl['id'] ?? '') === (string) $selectedWaId))
-                                                @php
-                                                    $savedMeta = is_array($survey->csat_wa_template_meta ?? null) ? json_encode($survey->csat_wa_template_meta, JSON_UNESCAPED_UNICODE) : '';
-                                                @endphp
-                                                <option value="{{ $selectedWaId }}" data-name="{{ $selectedWaName }}" data-meta="{{ $savedMeta }}" selected>
-                                                    {{ $selectedWaName ?: $selectedWaId }} ({{ __('tersimpan') }})
-                                                </option>
-                                            @endif
-                                        </select>
-                                    </label>
+                                    <div class="full">
+                                        <span class="sw-label">{{ __('Template WhatsApp approved') }}</span>
+                                        <div class="sw-wa-picker" id="csat-wa-picker">
+                                            <input type="hidden" name="csat_wa_template_id" id="csat-wa-template-id" value="{{ $selectedWaId }}">
+                                            <button type="button" class="sw-wa-picker-trigger" id="csat-wa-picker-trigger" aria-haspopup="listbox" aria-expanded="false">
+                                                <span class="sw-wa-picker-value" id="csat-wa-picker-value">{{ __('Gunakan konfigurasi server / default') }}</span>
+                                                <span class="sw-wa-picker-caret" aria-hidden="true">▾</span>
+                                            </button>
+                                            <div class="sw-wa-picker-panel" id="csat-wa-picker-panel" hidden>
+                                                <div class="sw-wa-picker-search-wrap">
+                                                    <input type="text" class="sw-wa-picker-search" id="csat-wa-picker-search" placeholder="{{ __('Cari template...') }}" autocomplete="off">
+                                                </div>
+                                                <div class="sw-wa-picker-list" id="csat-wa-picker-list" role="listbox">
+                                                    <button type="button" class="sw-wa-picker-option" role="option" data-value="" data-name="" data-meta="">
+                                                        <span class="sw-wa-picker-option-name">{{ __('Gunakan konfigurasi server / default') }}</span>
+                                                    </button>
+                                                    @foreach ($waTemplates as $tpl)
+                                                        @php
+                                                            $tplId = (string) ($tpl['id'] ?? '');
+                                                            $tplName = (string) ($tpl['name'] ?? '');
+                                                            $tplMeta = collect([
+                                                                $tpl['language'] ?? null,
+                                                                $tpl['category'] ?? null,
+                                                                $tpl['parameter_format'] ?? null,
+                                                            ])->filter(fn ($v) => filled($v))->implode(' · ');
+                                                            $tplJson = json_encode([
+                                                                'id' => $tplId,
+                                                                'name' => $tplName,
+                                                                'language' => $tpl['language'] ?? null,
+                                                                'category' => $tpl['category'] ?? null,
+                                                                'parameter_format' => $tpl['parameter_format'] ?? null,
+                                                                'components' => $tpl['components'] ?? [],
+                                                            ], JSON_UNESCAPED_UNICODE);
+                                                        @endphp
+                                                        <button type="button" class="sw-wa-picker-option" role="option"
+                                                            data-value="{{ $tplId }}"
+                                                            data-name="{{ $tplName }}"
+                                                            data-meta="{{ $tplJson }}">
+                                                            <span class="sw-wa-picker-option-name">{{ $tplName }}</span>
+                                                            @if ($tplMeta !== '')
+                                                                <span class="sw-wa-picker-option-meta">{{ $tplMeta }}</span>
+                                                            @endif
+                                                        </button>
+                                                    @endforeach
+                                                    @if (filled($selectedWaId) && !collect($waTemplates)->contains(fn ($tpl) => (string) ($tpl['id'] ?? '') === (string) $selectedWaId))
+                                                        @php
+                                                            $savedMeta = is_array($survey->csat_wa_template_meta ?? null) ? json_encode($survey->csat_wa_template_meta, JSON_UNESCAPED_UNICODE) : '';
+                                                        @endphp
+                                                        <button type="button" class="sw-wa-picker-option" role="option"
+                                                            data-value="{{ $selectedWaId }}"
+                                                            data-name="{{ $selectedWaName }}"
+                                                            data-meta="{{ $savedMeta }}">
+                                                            <span class="sw-wa-picker-option-name">{{ $selectedWaName ?: $selectedWaId }}</span>
+                                                            <span class="sw-wa-picker-option-meta">{{ __('tersimpan') }}</span>
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <input type="hidden" name="csat_wa_template_name" id="csat-wa-template-name" value="{{ $selectedWaName }}">
                                     <input type="hidden" name="csat_wa_template_meta" id="csat-wa-template-meta" value="{{ is_array($survey->csat_wa_template_meta ?? null) ? json_encode($survey->csat_wa_template_meta, JSON_UNESCAPED_UNICODE) : '' }}">
                                 </div>
@@ -586,10 +607,16 @@
                 const body = document.getElementById('csat-email-body');
                 const fill = document.getElementById('csat-email-fill-default');
                 const clear = document.getElementById('csat-email-clear');
-                const waSelect = document.getElementById('csat-wa-template-id');
+                const waId = document.getElementById('csat-wa-template-id');
                 const waName = document.getElementById('csat-wa-template-name');
                 const waMeta = document.getElementById('csat-wa-template-meta');
                 const waPreviewBody = document.querySelector('[data-wa-preview-body]');
+                const waPicker = document.getElementById('csat-wa-picker');
+                const waTrigger = document.getElementById('csat-wa-picker-trigger');
+                const waTriggerValue = document.getElementById('csat-wa-picker-value');
+                const waPanel = document.getElementById('csat-wa-picker-panel');
+                const waSearch = document.getElementById('csat-wa-picker-search');
+                const waList = document.getElementById('csat-wa-picker-list');
                 const defaultSubject = @json($emailTemplateJs->defaultSubject());
                 const defaultBody = @json($emailTemplateJs->defaultBody());
 
@@ -623,13 +650,6 @@
                     });
                 }
 
-                const syncWaName = () => {
-                    if (!waSelect || !waName) return;
-                    const opt = waSelect.options[waSelect.selectedIndex];
-                    waName.value = opt ? (opt.dataset.name || '') : '';
-                    if (waMeta) waMeta.value = opt ? (opt.dataset.meta || '') : '';
-                };
-
                 const waPreviewElement = (tag, className, text) => {
                     const el = document.createElement(tag);
                     if (className) el.className = className;
@@ -637,7 +657,7 @@
                     return el;
                 };
 
-                const renderWaPreview = () => {
+                const renderWaPreview = (meta) => {
                     if (!waPreviewBody) return;
                     waPreviewBody.replaceChildren();
 
@@ -645,19 +665,9 @@
                         waPreviewBody.appendChild(waPreviewElement('p', 'sw-wa-preview-empty', message));
                     };
 
-                    const opt = waSelect ? waSelect.options[waSelect.selectedIndex] : null;
-
-                    if (!opt || opt.value === '') {
+                    if (!waId || waId.value === '') {
                         empty(@json(__('Pilih template WhatsApp untuk melihat wording-nya. Tanpa pilihan, sistem memakai konfigurasi server.')));
                         return;
-                    }
-
-                    let meta = null;
-                    try {
-                        const parsed = JSON.parse(opt.dataset.meta || 'null');
-                        meta = parsed && typeof parsed === 'object' ? parsed : null;
-                    } catch (error) {
-                        meta = null;
                     }
 
                     const components = meta && Array.isArray(meta.components)
@@ -803,13 +813,91 @@
                     }
                 };
 
-                if (waSelect) {
-                    waSelect.addEventListener('change', () => {
-                        syncWaName();
-                        renderWaPreview();
+                const closeWaPicker = () => {
+                    if (!waPanel || !waTrigger) return;
+                    waPanel.hidden = true;
+                    waTrigger.setAttribute('aria-expanded', 'false');
+                };
+
+                const openWaPicker = () => {
+                    if (!waPanel || !waTrigger) return;
+                    waPanel.hidden = false;
+                    waTrigger.setAttribute('aria-expanded', 'true');
+                    if (waSearch) {
+                        waSearch.value = '';
+                        waSearch.dispatchEvent(new Event('input'));
+                        waSearch.focus();
+                    }
+                };
+
+                const selectWaOption = (option) => {
+                    if (!option || !waId) return;
+                    waId.value = option.dataset.value || '';
+                    if (waName) waName.value = option.dataset.name || '';
+                    if (waMeta) waMeta.value = option.dataset.meta || '';
+
+                    const label = option.querySelector('.sw-wa-picker-option-name')?.textContent?.trim()
+                        || option.textContent.trim()
+                        || @json(__('Gunakan konfigurasi server / default'));
+                    if (waTriggerValue) waTriggerValue.textContent = label;
+
+                    if (waList) {
+                        waList.querySelectorAll('.sw-wa-picker-option').forEach((btn) => {
+                            const active = btn === option;
+                            btn.classList.toggle('is-active', active);
+                            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                        });
+                    }
+
+                    let parsedMeta = null;
+                    try {
+                        const parsed = JSON.parse(option.dataset.meta || 'null');
+                        parsedMeta = parsed && typeof parsed === 'object' ? parsed : null;
+                    } catch (error) {
+                        parsedMeta = null;
+                    }
+
+                    renderWaPreview(parsedMeta);
+                    closeWaPicker();
+                    waTrigger?.focus();
+                };
+
+                if (waPicker && waTrigger && waPanel && waList) {
+                    waTrigger.addEventListener('click', () => {
+                        if (waPanel.hidden) openWaPicker();
+                        else closeWaPicker();
                     });
-                    syncWaName();
-                    renderWaPreview();
+
+                    waList.querySelectorAll('.sw-wa-picker-option').forEach((option) => {
+                        option.addEventListener('click', () => selectWaOption(option));
+                    });
+
+                    if (waSearch) {
+                        waSearch.addEventListener('input', () => {
+                            const needle = waSearch.value.trim().toLowerCase();
+                            waList.querySelectorAll('.sw-wa-picker-option').forEach((option) => {
+                                const text = option.textContent.toLowerCase();
+                                option.hidden = needle !== '' && !text.includes(needle);
+                            });
+                        });
+                    }
+
+                    document.addEventListener('click', (event) => {
+                        if (!waPanel.hidden && !waPicker.contains(event.target)) closeWaPicker();
+                    });
+
+                    document.addEventListener('keydown', (event) => {
+                        if (event.key === 'Escape' && !waPanel.hidden) {
+                            closeWaPicker();
+                            waTrigger.focus();
+                        }
+                    });
+
+                    const current = waList.querySelector(`.sw-wa-picker-option[data-value="${CSS.escape(waId?.value || '')}"]`)
+                        || waList.querySelector('.sw-wa-picker-option');
+                    if (current) selectWaOption(current);
+                } else {
+                    renderWaPreview(null);
                 }
 
                 const waHelpDialog = document.getElementById('csat-wa-help-dialog');
