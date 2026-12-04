@@ -572,6 +572,132 @@
     }
 }
 
+/* ---------- Picker template WhatsApp ---------- */
+.sw-wa-picker {
+    position: relative;
+}
+
+.sw-wa-picker-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    background: #fff;
+    color: #1f2937;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sw-wa-picker-trigger:hover {
+    border-color: #94a3b8;
+}
+
+.sw-wa-picker-trigger:focus-visible,
+.sw-wa-picker-search:focus-visible,
+.sw-wa-picker-option:focus-visible {
+    outline: 3px solid #fda4af;
+    outline-offset: 1px;
+}
+
+.sw-wa-picker-trigger[aria-expanded="true"] {
+    border-color: #be123c;
+    box-shadow: 0 0 0 3px #fff1f2;
+}
+
+.sw-wa-picker-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sw-wa-picker-caret {
+    flex: 0 0 auto;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.sw-wa-picker-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 16px 40px #0f172a1f;
+}
+
+.sw-wa-picker-panel[hidden] {
+    display: none !important;
+}
+
+.sw-wa-picker-search-wrap {
+    padding: 10px;
+    border-bottom: 1px solid #eef0f4;
+}
+
+.sw-wa-picker-search {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+}
+
+.sw-wa-picker-list {
+    max-height: 280px;
+    overflow: auto;
+    padding: 6px;
+}
+
+.sw-wa-picker-option {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #1f2937;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sw-wa-picker-option:hover,
+.sw-wa-picker-option.is-active {
+    background: #fff1f2;
+}
+
+.sw-wa-picker-option[hidden] {
+    display: none !important;
+}
+
+.sw-wa-picker-option-name {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #0f172a;
+}
+
+.sw-wa-picker-option-meta {
+    font-size: 12px;
+    line-height: 1.4;
+    color: #64748b;
+}
+
 /* ---------- Pratinjau wording template WhatsApp ---------- */
 .sw-wa-preview {
     margin-top: 14px;
@@ -663,6 +789,23 @@
     font-size: 12px;
     line-height: 1.5;
     color: #94a3b8;
+}
+
+.sw-wa-carousel-card {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.sw-wa-carousel-card-title {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #64748b;
 }
 
 /* ---------- Bantuan parameter WhatsApp ---------- */

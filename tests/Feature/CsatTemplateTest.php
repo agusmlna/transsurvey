@@ -491,7 +491,41 @@ class CsatTemplateTest extends TestCase
             ->assertSee('csat-wa-preview', false)
             ->assertSee('Pratinjau wording template (tidak dapat diedit)')
             ->assertSee('Halo {{1}}, mohon isi survei: {{2}}', false)
-            ->assertSee('Terima kasih');
+            ->assertSee('Terima kasih')
+            ->assertDontSee('&amp;quot;', false);
+    }
+
+    public function test_csat_whatsapp_carousel_template_wording_preview_is_available_in_editor(): void
+    {
+        $template = $this->template([
+            'csat_wa_template_id' => 'tpl-carousel-123',
+            'csat_wa_template_name' => 'test_c',
+            'csat_wa_template_meta' => [
+                'parameter_format' => 'POSITIONAL',
+                'components' => [
+                    ['type' => 'BODY', 'text' => 'Information'],
+                    [
+                        'type' => 'CAROUSEL',
+                        'cards' => [
+                            [
+                                'components' => [
+                                    ['type' => 'HEADER', 'format' => 'IMAGE'],
+                                    ['type' => 'BODY', 'text' => 'Information 1'],
+                                    ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => 'Grab']]],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->asOperation()
+            ->get(route('csat.templates.edit', $template))
+            ->assertOk()
+            ->assertSee('csat-wa-preview', false)
+            ->assertSee('Information 1', false)
+            ->assertSee('Grab');
     }
 
     public function test_csat_whatsapp_template_selection_can_be_saved_per_template(): void
