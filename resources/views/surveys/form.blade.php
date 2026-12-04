@@ -299,6 +299,13 @@
                                 </div>
 
                                 <p class="sw-hint" style="margin-top:10px">{{ __('Jika tidak ada yang dipilih, sistem memakai CXP_WA_TEMPLATE_ID / CXP_WA_TEMPLATE_IDS dari konfigurasi server.') }}</p>
+
+                                <div class="sw-wa-preview" id="csat-wa-preview" aria-live="polite">
+                                    <p class="sw-wa-preview-label">{{ __('Pratinjau wording template (tidak dapat diedit)') }}</p>
+                                    <div class="sw-wa-preview-body" data-wa-preview-body>
+                                        <p class="sw-wa-preview-empty">{{ __('Wording akan tampil di sini setelah template dipilih.') }}</p>
+                                    </div>
+                                </div>
                             </div>
 
                             <dialog id="csat-wa-help-dialog" class="sw-help-dialog" aria-labelledby="csat-wa-help-title"
@@ -582,6 +589,7 @@
                 const waSelect = document.getElementById('csat-wa-template-id');
                 const waName = document.getElementById('csat-wa-template-name');
                 const waMeta = document.getElementById('csat-wa-template-meta');
+                const waPreviewBody = document.querySelector('[data-wa-preview-body]');
                 const defaultSubject = @json($emailTemplateJs->defaultSubject());
                 const defaultBody = @json($emailTemplateJs->defaultBody());
 
@@ -622,9 +630,120 @@
                     if (waMeta) waMeta.value = opt ? (opt.dataset.meta || '') : '';
                 };
 
+                const waPreviewElement = (tag, className, text) => {
+                    const el = document.createElement(tag);
+                    if (className) el.className = className;
+                    if (text !== undefined && text !== null) el.textContent = text;
+                    return el;
+                };
+
+                const renderWaPreview = () => {
+                    if (!waPreviewBody) return;
+                    waPreviewBody.replaceChildren();
+
+                    const empty = (message) => {
+                        waPreviewBody.appendChild(waPreviewElement('p', 'sw-wa-preview-empty', message));
+                    };
+
+                    const opt = waSelect ? waSelect.options[waSelect.selectedIndex] : null;
+
+                    if (!opt || opt.value === '') {
+                        empty(@json(__('Pilih template WhatsApp untuk melihat wording-nya. Tanpa pilihan, sistem memakai konfigurasi server.')));
+                        return;
+                    }
+
+                    let meta = null;
+                    try {
+                        const parsed = JSON.parse(opt.dataset.meta || 'null');
+                        meta = parsed && typeof parsed === 'object' ? parsed : null;
+                    } catch (error) {
+                        meta = null;
+                    }
+
+                    const components = meta && Array.isArray(meta.components)
+                        ? meta.components.filter((component) => component && typeof component === 'object')
+                        : [];
+
+                    if (components.length === 0) {
+                        empty(@json(__('Wording template ini belum tersedia. Muat ulang daftar template approved lalu klik Simpan.')));
+                        return;
+                    }
+
+                    const bubble = waPreviewElement('div', 'sw-wa-bubble');
+                    let bodyText = '';
+                    let hasContent = false;
+
+                    components.forEach((component) => {
+                        const type = String(component.type || '').toUpperCase();
+
+                        if (type === 'HEADER') {
+                            const text = typeof component.text === 'string' ? component.text.trim() : '';
+                            if (text !== '') {
+                                bubble.appendChild(waPreviewElement('p', 'sw-wa-bubble-header', text));
+                                hasContent = true;
+                            } else if (component.format) {
+                                const label = @json(__('Header media'));
+                                bubble.appendChild(waPreviewElement('p', 'sw-wa-bubble-media', label + ': ' + String(component.format).toUpperCase()));
+                                hasContent = true;
+                            }
+                            return;
+                        }
+
+                        if (type === 'BODY') {
+                            const text = typeof component.text === 'string' ? component.text.trim() : '';
+                            if (text !== '') {
+                                bubble.appendChild(waPreviewElement('p', 'sw-wa-bubble-text', text));
+                                bodyText = text;
+                                hasContent = true;
+                            }
+                            return;
+                        }
+
+                        if (type === 'FOOTER') {
+                            const text = typeof component.text === 'string' ? component.text.trim() : '';
+                            if (text !== '') {
+                                bubble.appendChild(waPreviewElement('p', 'sw-wa-bubble-footer', text));
+                                hasContent = true;
+                            }
+                            return;
+                        }
+
+                        if (type === 'BUTTONS') {
+                            const buttons = Array.isArray(component.buttons) ? component.buttons : [];
+                            const labels = buttons
+                                .map((button) => (button && typeof button === 'object' && typeof button.text === 'string')
+                                    ? button.text.trim()
+                                    : '')
+                                .filter((label) => label !== '');
+
+                            if (labels.length > 0) {
+                                const wrap = waPreviewElement('div', 'sw-wa-bubble-buttons');
+                                labels.forEach((label) => wrap.appendChild(waPreviewElement('span', 'sw-wa-bubble-button', label)));
+                                bubble.appendChild(wrap);
+                                hasContent = true;
+                            }
+                        }
+                    });
+
+                    if (!hasContent) {
+                        empty(@json(__('Template ini tidak memiliki isi pesan yang bisa ditampilkan.')));
+                        return;
+                    }
+
+                    waPreviewBody.appendChild(bubble);
+
+                    if (/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/.test(bodyText)) {
+                        waPreviewBody.appendChild(waPreviewElement('p', 'sw-wa-preview-note', @json(__('Parameter seperti {{1}} atau {{nama}} diisi otomatis oleh TransSurvey saat CSAT dikirim.'))));
+                    }
+                };
+
                 if (waSelect) {
-                    waSelect.addEventListener('change', syncWaName);
+                    waSelect.addEventListener('change', () => {
+                        syncWaName();
+                        renderWaPreview();
+                    });
                     syncWaName();
+                    renderWaPreview();
                 }
 
                 const waHelpDialog = document.getElementById('csat-wa-help-dialog');

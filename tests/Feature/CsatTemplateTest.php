@@ -471,6 +471,29 @@ class CsatTemplateTest extends TestCase
             ->assertSee('APPROVED');
     }
 
+    public function test_csat_whatsapp_template_wording_preview_is_available_in_editor(): void
+    {
+        $template = $this->template([
+            'csat_wa_template_id' => 'tpl-approved-123',
+            'csat_wa_template_name' => 'csat_transcosmos_v1',
+            'csat_wa_template_meta' => [
+                'parameter_format' => 'POSITIONAL',
+                'components' => [
+                    ['type' => 'BODY', 'text' => 'Halo {{1}}, mohon isi survei: {{2}}'],
+                    ['type' => 'FOOTER', 'text' => 'Terima kasih'],
+                ],
+            ],
+        ]);
+
+        $this->asOperation()
+            ->get(route('csat.templates.edit', $template))
+            ->assertOk()
+            ->assertSee('csat-wa-preview', false)
+            ->assertSee('Pratinjau wording template (tidak dapat diedit)')
+            ->assertSee('Halo {{1}}, mohon isi survei: {{2}}', false)
+            ->assertSee('Terima kasih');
+    }
+
     public function test_csat_whatsapp_template_selection_can_be_saved_per_template(): void
     {
         $template = $this->template();
