@@ -491,7 +491,8 @@ class CsatTemplateTest extends TestCase
             ->assertSee('csat-wa-preview', false)
             ->assertSee('Pratinjau wording template (tidak dapat diedit)')
             ->assertSee('Halo {{1}}, mohon isi survei: {{2}}', false)
-            ->assertSee('Terima kasih');
+            ->assertSee('Terima kasih')
+            ->assertDontSee('&amp;quot;', false);
     }
 
     public function test_csat_whatsapp_carousel_template_wording_preview_is_available_in_editor(): void
