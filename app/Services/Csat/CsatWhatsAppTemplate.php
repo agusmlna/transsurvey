@@ -50,6 +50,102 @@ class CsatWhatsAppTemplate
         return $components;
     }
 
+    /**
+     * Wording template WhatsApp sebagai teks biasa untuk pesan tautan manual.
+     *
+     * Menggabungkan HEADER/BODY/FOOTER/BUTTONS/CAROUSEL dan mengisi placeholder
+     * dengan nilai yang sama seperti components() saat template dikirim.
+     * String kosong berarti template tidak punya wording yang bisa dirender,
+     * sehingga pemanggil boleh memakai wording email.
+     */
+    public function plainText(Invitation $invitation, Workspace $workspace): string
+    {
+        $meta = is_array($invitation->survey?->csat_wa_template_meta)
+            ? $invitation->survey->csat_wa_template_meta
+            : null;
+
+        $components = is_array($meta['components'] ?? null)
+            ? array_values(array_filter($meta['components'], fn ($component): bool => is_array($component)))
+            : [];
+
+        if ($components === []) {
+            return '';
+        }
+
+        $values = $this->values($invitation, $workspace);
+        $params = $this->bodyParams($invitation, $workspace);
+        $configured = $this->configuredKeys();
+        $parts = [];
+
+        $renderText = fn (string $text): string => trim(
+            $this->renderPlaceholders($text, $values, $params, $configured),
+        );
+
+        foreach ($components as $component) {
+            $type = strtoupper(trim((string) ($component['type'] ?? '')));
+
+            if (in_array($type, ['HEADER', 'BODY', 'FOOTER'], true)) {
+                $text = $renderText((string) ($component['text'] ?? ''));
+
+                if ($text !== '') {
+                    $parts[] = $text;
+                }
+
+                continue;
+            }
+
+            if ($type === 'BUTTONS') {
+                $labels = $this->buttonLabels($component);
+
+                if ($labels !== []) {
+                    $parts[] = implode("\n", $labels);
+                }
+
+                continue;
+            }
+
+            if ($type !== 'CAROUSEL') {
+                continue;
+            }
+
+            foreach ((array) ($component['cards'] ?? []) as $card) {
+                if (! is_array($card)) {
+                    continue;
+                }
+
+                $cardParts = [];
+
+                foreach ((array) ($card['components'] ?? []) as $cardComponent) {
+                    if (! is_array($cardComponent)) {
+                        continue;
+                    }
+
+                    $cardType = strtoupper(trim((string) ($cardComponent['type'] ?? '')));
+
+                    if (in_array($cardType, ['HEADER', 'BODY', 'FOOTER'], true)) {
+                        $text = $renderText((string) ($cardComponent['text'] ?? ''));
+
+                        if ($text !== '') {
+                            $cardParts[] = $text;
+                        }
+                    } elseif ($cardType === 'BUTTONS') {
+                        $labels = $this->buttonLabels($cardComponent);
+
+                        if ($labels !== []) {
+                            $cardParts[] = implode("\n", $labels);
+                        }
+                    }
+                }
+
+                if ($cardParts !== []) {
+                    $parts[] = implode("\n", $cardParts);
+                }
+            }
+        }
+
+        return trim(implode("\n\n", array_filter($parts, fn (string $part): bool => $part !== '')));
+    }
+
     public function templateId(Workspace|string|int|null $workspace = null, ?Survey $template = null): string
     {
         $selected = trim((string) ($template?->csat_wa_template_id ?? ''));
@@ -82,10 +178,7 @@ class CsatWhatsAppTemplate
         $meta = is_array($invitation->survey?->csat_wa_template_meta) ? $invitation->survey->csat_wa_template_meta : null;
         $expected = $this->expectedBodyParams($meta);
 
-        $configured = array_values(array_filter(
-            array_map(fn ($key): string => trim((string) $key), (array) config('cxp.whatsapp.template_params', [])),
-            fn (string $key): bool => $key !== '',
-        ));
+        $configured = $this->configuredKeys();
 
         if ($expected !== null) {
             if ($expected['count'] === 0) {
@@ -218,6 +311,91 @@ class CsatWhatsAppTemplate
         }
 
         return $normalized;
+    }
+
+    /**
+     * @param  array<string, mixed>  $component
+     * @return array<int, string>
+     */
+    private function buttonLabels(array $component): array
+    {
+        $labels = [];
+
+        foreach ((array) ($component['buttons'] ?? []) as $button) {
+            if (! is_array($button)) {
+                continue;
+            }
+
+            $label = trim((string) ($button['text'] ?? ''));
+
+            if ($label !== '') {
+                $labels[] = $label;
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * @param  array<string, string>  $values
+     * @param  array<int, array<string, string>>  $params
+     * @param  array<int, string>  $configured
+     */
+    private function renderPlaceholders(string $text, array $values, array $params, array $configured): string
+    {
+        if ($text === '') {
+            return '';
+        }
+
+        return (string) preg_replace_callback(
+            '/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/',
+            function (array $match) use ($values, $params, $configured): string {
+                $token = (string) ($match[1] ?? '');
+                $normalized = strtolower(trim($token));
+
+                foreach ($params as $param) {
+                    if (! is_array($param)) {
+                        continue;
+                    }
+
+                    $name = strtolower(trim((string) ($param['parameter_name'] ?? '')));
+
+                    if ($name !== '' && $name === $normalized) {
+                        return (string) ($param['text'] ?? '');
+                    }
+                }
+
+                $key = $this->resolveValueKey($token, $configured, $values);
+
+                if (isset($values[$key])) {
+                    return (string) $values[$key];
+                }
+
+                if (ctype_digit($token)) {
+                    $index = (int) $token - 1;
+
+                    if (isset($params[$index]['text'])) {
+                        return (string) $params[$index]['text'];
+                    }
+                }
+
+                // Placeholder tidak dikenal dibiarkan apa adanya supaya tidak
+                // menghilangkan informasi dari template.
+                return (string) ($match[0] ?? '');
+            },
+            $text,
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function configuredKeys(): array
+    {
+        return array_values(array_filter(
+            array_map(fn ($key): string => trim((string) $key), (array) config('cxp.whatsapp.template_params', [])),
+            fn (string $key): bool => $key !== '',
+        ));
     }
 
     private function defaultKeyForIndex(int $index, int $count): string

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\{Client, EmailDelivery, Invitation, Survey, SurveyResponse, User, Workspace};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\{Cache, Queue};
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -67,6 +68,18 @@ class CxpCsatLinkApiTest extends TestCase
         ]);
 
         return $template;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function configureWhatsAppTemplate(Survey $template, array $meta): void
+    {
+        $template->forceFill([
+            'csat_wa_template_id' => 'tpl-csat-1',
+            'csat_wa_template_name' => 'csat_follow_up',
+            'csat_wa_template_meta' => $meta,
+        ])->save();
     }
 
     private function payload(array $overrides = []): array
@@ -189,6 +202,98 @@ class CxpCsatLinkApiTest extends TestCase
         );
     }
 
+    public function test_whatsapp_source_message_uses_whatsapp_template_wording(): void
+    {
+        $template = Survey::withoutGlobalScopes()->findOrFail($this->workspace->default_csat_survey_id);
+        $template->forceFill([
+            'csat_email_subject' => 'Subjek email',
+            'csat_email_body' => "Wording email {survey_url}",
+        ])->save();
+        $this->configureWhatsAppTemplate($template, [
+            'parameter_format' => 'POSITIONAL',
+            'components' => [
+                ['type' => 'BODY', 'text' => 'Halo {{1}}, silakan isi survei: {{2}}'],
+                ['type' => 'FOOTER', 'text' => 'Terima kasih'],
+            ],
+        ]);
+
+        $response = $this->requestLink($this->payload([
+            'ticket' => ['channel' => 'WhatsApp'],
+        ]))->assertCreated();
+
+        $text = (string) $response->json('message.text');
+        $url = (string) $response->json('url');
+
+        $this->assertStringContainsString('Halo Sari', $text);
+        $this->assertStringContainsString($url, $text);
+        $this->assertStringContainsString('Terima kasih', $text);
+        $this->assertStringNotContainsString('Wording email', $text);
+    }
+
+    public function test_whatsapp_named_parameters_are_rendered_in_message(): void
+    {
+        $template = Survey::withoutGlobalScopes()->findOrFail($this->workspace->default_csat_survey_id);
+        $this->configureWhatsAppTemplate($template, [
+            'parameter_format' => 'NAMED',
+            'components' => [
+                ['type' => 'BODY', 'text' => 'Halo {{nama}}, isi survei di {{link}}'],
+            ],
+        ]);
+
+        $response = $this->requestLink($this->payload([
+            'ticket' => ['channel' => 'WhatsApp'],
+        ]))->assertCreated();
+
+        $this->assertSame(
+            'Halo Sari, isi survei di '.$response->json('url'),
+            $response->json('message.text'),
+        );
+    }
+
+    public function test_non_whatsapp_sources_use_email_template_wording(): void
+    {
+        $template = Survey::withoutGlobalScopes()->findOrFail($this->workspace->default_csat_survey_id);
+        $template->forceFill([
+            'csat_email_subject' => 'Subjek email',
+            'csat_email_body' => "Wording email {customer_name}: {survey_url}",
+        ])->save();
+        $this->configureWhatsAppTemplate($template, [
+            'parameter_format' => 'POSITIONAL',
+            'components' => [
+                ['type' => 'BODY', 'text' => 'Halo {{1}}, silakan isi survei: {{2}}'],
+            ],
+        ]);
+
+        foreach (['Email', 'Instagram', 'Facebook', 'chat'] as $channel) {
+            $response = $this->requestLink($this->payload([
+                'ticket' => ['channel' => $channel],
+            ]))->assertSuccessful();
+
+            $text = (string) $response->json('message.text');
+
+            $this->assertStringContainsString('Wording email Sari', $text, $channel);
+            $this->assertStringNotContainsString('Halo Sari, silakan', $text, $channel);
+        }
+    }
+
+    public function test_whatsapp_source_without_renderable_template_falls_back_to_email_wording(): void
+    {
+        $template = Survey::withoutGlobalScopes()->findOrFail($this->workspace->default_csat_survey_id);
+        $template->forceFill([
+            'csat_email_subject' => 'Subjek email',
+            'csat_email_body' => "Wording email {survey_url}",
+            'csat_wa_template_id' => null,
+            'csat_wa_template_name' => null,
+            'csat_wa_template_meta' => null,
+        ])->save();
+
+        $response = $this->requestLink($this->payload([
+            'ticket' => ['channel' => 'WhatsApp'],
+        ]))->assertCreated();
+
+        $this->assertStringContainsString('Wording email', (string) $response->json('message.text'));
+    }
+
     public function test_expired_link_is_rotated(): void
     {
         $first = $this->requestLink($this->payload())->assertCreated();
@@ -269,6 +374,75 @@ class CxpCsatLinkApiTest extends TestCase
         $this->assertStringContainsString('redirect=responses.show', $resultUrl);
         $this->assertStringContainsString('response='.$response->id, $resultUrl);
         $this->assertSame(1, Invitation::withoutGlobalScopes()->count());
+    }
+
+    public function test_completed_duplicate_invitation_wins_over_older_form_link(): void
+    {
+        $this->requestLink($this->payload())->assertCreated();
+        $older = Invitation::withoutGlobalScopes()->sole();
+
+        // Duplikat bisa terjadi saat template default berubah: unique key
+        // memakai survey_id + client_id + ticket_id.
+        $secondTemplate = $this->template($this->workspace);
+        $token = Str::random(64);
+        $completed = Invitation::withoutGlobalScopes()->forceCreate([
+            'workspace_id' => $this->workspace->id,
+            'survey_id' => $secondTemplate->id,
+            'client_id' => $older->client_id,
+            'ticket_id' => '075750',
+            'ticket_status' => 'Close',
+            'channel' => 'chat',
+            'token' => $token,
+            'token_hash' => hash('sha256', $token),
+            'recipient_name' => 'Sari',
+            'recipient_email' => 'sari@example.test',
+            'completed_at' => now(),
+        ]);
+
+        $response = SurveyResponse::create([
+            'invitation_id' => $completed->id,
+            'survey_id' => $secondTemplate->id,
+            'client_id' => $completed->client_id,
+            'score' => 5,
+            'submitted_at' => now(),
+        ]);
+
+        $result = $this->requestLink($this->payload());
+
+        $result->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('url', null);
+
+        $this->assertStringContainsString(
+            'response='.$response->id,
+            (string) $result->json('result_url'),
+        );
+        $this->assertNull($older->fresh()->completed_at);
+    }
+
+    public function test_response_without_completed_at_is_treated_as_completed(): void
+    {
+        $this->requestLink($this->payload())->assertCreated();
+        $invitation = Invitation::withoutGlobalScopes()->sole();
+
+        $response = SurveyResponse::create([
+            'invitation_id' => $invitation->id,
+            'survey_id' => $invitation->survey_id,
+            'client_id' => $invitation->client_id,
+            'score' => 5,
+            'submitted_at' => now(),
+        ]);
+
+        $result = $this->requestLink($this->payload());
+
+        $result->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('url', null);
+
+        $this->assertStringContainsString(
+            'response='.$response->id,
+            (string) $result->json('result_url'),
+        );
     }
 
     public function test_completed_ticket_without_response_is_reported_as_not_ready(): void

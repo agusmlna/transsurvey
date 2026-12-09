@@ -190,6 +190,16 @@ lalu mengarahkan ke `/responses/42`. Kode kedaluwarsa sesuai
 | `created` | `true` kalau undangan baru dibuat, `false` kalau dipakai ulang. |
 | `message` | Ada saat `available`. Berisi wording CSAT yang sudah dirender dari template CSAT default workspace: `type` (`chat`), `subject`, `text` (plain text, siap dipakai di chat TransCXP), `customer_name`, `ticket_id`, `survey_url`. |
 
+Wording `message.text` mengikuti source tiket, sama seperti autosend:
+
+- `ticket.channel` WhatsApp (sesuai `CXP_CSAT_WA_SOURCES`) → memakai wording
+  template WhatsApp yang dipilih di template CSAT. Placeholder seperti
+  `{{1}}` atau `{{nama}}` sudah diisi.
+- Source lain (`Email`, `Instagram`, `Facebook`, `chat`, dan sebagainya) →
+  memakai wording template email, karena pengirimannya lewat email.
+- Kalau template WhatsApp belum punya wording yang bisa dirender, pesan
+  kembali memakai wording email supaya `message.text` tetap terisi.
+
 Aturan tautan:
 
 - Satu tiket + satu workspace = satu undangan. Panggilan berulang tidak
