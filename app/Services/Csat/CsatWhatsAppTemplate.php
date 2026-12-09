@@ -72,8 +72,11 @@ class CsatWhatsAppTemplate
             return '';
         }
 
-        $values = $this->values($invitation, $workspace);
-        $params = $this->bodyParams($invitation, $workspace);
+        // Pesan tautan manual harus memuat tautan undangan yang benar-benar
+        // dikirim ke customer. Override CXP_WA_TEST_SURVEY_URL hanya untuk uji
+        // kirim WhatsApp, bukan untuk pesan tautan.
+        $values = $this->values($invitation, $workspace, false);
+        $params = $this->bodyParams($invitation, $workspace, false);
         $configured = $this->configuredKeys();
         $parts = [];
 
@@ -172,9 +175,9 @@ class CsatWhatsAppTemplate
     /**
      * @return array<int, array<string, string>>
      */
-    private function bodyParams(Invitation $invitation, Workspace $workspace): array
+    private function bodyParams(Invitation $invitation, Workspace $workspace, bool $useTestUrl = true): array
     {
-        $values = $this->values($invitation, $workspace);
+        $values = $this->values($invitation, $workspace, $useTestUrl);
         $meta = is_array($invitation->survey?->csat_wa_template_meta) ? $invitation->survey->csat_wa_template_meta : null;
         $expected = $this->expectedBodyParams($meta);
 
@@ -427,11 +430,11 @@ class CsatWhatsAppTemplate
     /**
      * @return array<string, string>
      */
-    private function values(Invitation $invitation, Workspace $workspace): array
+    private function values(Invitation $invitation, Workspace $workspace, bool $useTestUrl = true): array
     {
         return [
             'customer_name' => (string) ($invitation->recipient_name ?: $invitation->client?->name ?: ''),
-            'survey_url' => $this->surveyUrl($invitation),
+            'survey_url' => $useTestUrl ? $this->surveyUrl($invitation) : $invitation->surveyUrl(),
             'project_name' => (string) $workspace->name,
             'project_code' => (string) $workspace->code,
             'ticket_id' => (string) $invitation->ticket_id,
