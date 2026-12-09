@@ -230,6 +230,29 @@ class CxpCsatLinkApiTest extends TestCase
         $this->assertStringNotContainsString('Wording email', $text);
     }
 
+    public function test_whatsapp_message_uses_real_survey_link_even_when_test_url_is_configured(): void
+    {
+        config(['cxp.whatsapp.test_survey_url' => 'https://production.example/']);
+
+        $template = Survey::withoutGlobalScopes()->findOrFail($this->workspace->default_csat_survey_id);
+        $this->configureWhatsAppTemplate($template, [
+            'parameter_format' => 'POSITIONAL',
+            'components' => [
+                ['type' => 'BODY', 'text' => 'Halo {{1}}, isi survei di {{2}}'],
+            ],
+        ]);
+
+        $response = $this->requestLink($this->payload([
+            'ticket' => ['channel' => 'WhatsApp'],
+        ]))->assertCreated();
+
+        $url = (string) $response->json('url');
+        $text = (string) $response->json('message.text');
+
+        $this->assertStringContainsString($url, $text);
+        $this->assertStringNotContainsString('https://production.example/', $text);
+    }
+
     public function test_whatsapp_named_parameters_are_rendered_in_message(): void
     {
         $template = Survey::withoutGlobalScopes()->findOrFail($this->workspace->default_csat_survey_id);
