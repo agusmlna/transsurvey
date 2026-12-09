@@ -3,9 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\CxpSsoException;
-use App\Models\Workspace;
-use App\Services\Csat\CsatEmailTemplate;
-use App\Services\Csat\CsatInvitationService;
+use App\Models\{Invitation, Workspace};
+use App\Services\Csat\{CsatChannelRouter, CsatEmailTemplate, CsatInvitationService, CsatWhatsAppTemplate};
 use App\Services\Cxp\{CxpAccountProvisioner, CxpClaimNormalizer, CxpLaunchCodeStore};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -35,6 +34,8 @@ class CxpCsatLinkController
         CsatInvitationService $invitations,
         CxpLaunchCodeStore $codes,
         CsatEmailTemplate $emailTemplate,
+        CsatWhatsAppTemplate $waTemplate,
+        CsatChannelRouter $router,
     ) {
         $expected = (string) config('cxp.launch_api_key', '');
         if ($expected === '') {
@@ -156,7 +157,14 @@ class CxpCsatLinkController
         $message = [
             'type' => 'chat',
             'subject' => $emailTemplate->subjectFor($invitation),
-            'text' => $emailTemplate->plainBodyFor($invitation),
+            'text' => $this->messageText(
+                $invitation,
+                $workspace,
+                (string) ($identity['channel'] ?? ''),
+                $emailTemplate,
+                $waTemplate,
+                $router,
+            ),
             'customer_name' => (string) ($invitation->recipient_name ?: $invitation->client?->name ?: ''),
             'ticket_id' => (string) ($invitation->ticket_id ?: ''),
             'survey_url' => $invitation->surveyUrl(),
@@ -180,6 +188,32 @@ class CxpCsatLinkController
             'created' => $result['created'],
             'message' => $message,
         ], $result['created'] ? 201 : 200)->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Wording pesan mengikuti source tiket, sama seperti autosend:
+     * - source WhatsApp memakai template WhatsApp yang dipilih di template CSAT;
+     * - source lain (Email, Instagram, Facebook, chat, ...) memakai template email.
+     *
+     * Kalau template WhatsApp belum punya wording yang bisa dirender, pesan
+     * kembali ke wording email supaya TransCXP tetap menerima teks yang siap
+     * dipakai.
+     */
+    private function messageText(
+        Invitation $invitation,
+        Workspace $workspace,
+        string $source,
+        CsatEmailTemplate $emailTemplate,
+        CsatWhatsAppTemplate $waTemplate,
+        CsatChannelRouter $router,
+    ): string {
+        if (! $router->isWhatsAppSource($source)) {
+            return $emailTemplate->plainBodyFor($invitation);
+        }
+
+        $text = $waTemplate->plainText($invitation, $workspace);
+
+        return $text !== '' ? $text : $emailTemplate->plainBodyFor($invitation);
     }
 
     private function error(string $message, string $reason, int $status)

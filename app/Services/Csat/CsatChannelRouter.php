@@ -108,6 +108,18 @@ class CsatChannelRouter
         return $this->result(self::CHANNEL_WHATSAPP, 'whatsapp', $account, '+'.$normalizedWa);
     }
 
+    /**
+     * Apakah source tiket termasuk kanal WhatsApp menurut konfigurasi.
+     *
+     * Dipakai jalur tautan manual TransCXP: wording pesan mengikuti source
+     * (WhatsApp vs email), tanpa bergantung pada akun WhatsApp server karena
+     * pengiriman dilakukan oleh TransCXP sendiri.
+     */
+    public function isWhatsAppSource(?string $source): bool
+    {
+        return in_array(self::normalizeSource($source), $this->waSources, true);
+    }
+
     public function hasAccount(Workspace|string|int $workspace): bool
     {
         return $this->accounts->has($workspace);

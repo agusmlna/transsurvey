@@ -68,13 +68,9 @@ class CsatInvitationService
 
         // Satu tiket hanya boleh menerima satu tautan CSAT, walaupun template
         // yang dipilih berbeda pada klik berikutnya.
-        $invitation = Invitation::withoutGlobalScopes()
-            ->where('workspace_id', $workspace->id)
-            ->where('ticket_id', $ticketId)
-            ->whereHas('survey', fn ($query) => $query->withoutGlobalScopes()->where('type', 'csat'))
-            ->first();
+        $invitation = $this->findTicketInvitation($workspace, $ticketId);
 
-        if ($invitation !== null && $invitation->completed_at) {
+        if ($invitation !== null && $this->isCompleted($invitation)) {
             return ['outcome' => self::OUTCOME_COMPLETED, 'invitation' => $invitation];
         }
 
@@ -156,13 +152,9 @@ class CsatInvitationService
         [$ticketId, $customerEmail, $customerName, $customerWa] = $this->recipient($ticket, $customer, false);
         $agent = $this->normalizedAgent($agent);
 
-        $invitation = Invitation::withoutGlobalScopes()
-            ->where('workspace_id', $workspace->id)
-            ->where('ticket_id', $ticketId)
-            ->whereHas('survey', fn ($query) => $query->withoutGlobalScopes()->where('type', 'csat'))
-            ->first();
+        $invitation = $this->findTicketInvitation($workspace, $ticketId);
 
-        if ($invitation !== null && $invitation->completed_at) {
+        if ($invitation !== null && $this->isCompleted($invitation)) {
             return ['invitation' => $invitation, 'created' => false, 'completed' => true];
         }
 
@@ -249,13 +241,9 @@ class CsatInvitationService
             ]);
         }
 
-        $invitation = Invitation::withoutGlobalScopes()
-            ->where('workspace_id', $workspace->id)
-            ->where('ticket_id', $ticketId)
-            ->whereHas('survey', fn ($query) => $query->withoutGlobalScopes()->where('type', 'csat'))
-            ->first();
+        $invitation = $this->findTicketInvitation($workspace, $ticketId);
 
-        if ($invitation !== null && $invitation->completed_at) {
+        if ($invitation !== null && $this->isCompleted($invitation)) {
             return ['outcome' => self::OUTCOME_COMPLETED, 'invitation' => $invitation, 'delivery' => null, 'reason' => 'completed'];
         }
 
@@ -349,6 +337,43 @@ class CsatInvitationService
             'failure_reason' => Str::limit(trim($reason), 1000),
             'last_checked_at' => now(),
         ])->save();
+    }
+
+    /**
+     * Ambil undangan CSAT untuk satu tiket.
+     *
+     * Duplikat bisa terbentuk kalau template default atau identitas client
+     * berubah (unique key memakai survey_id + client_id + ticket_id). Undangan
+     * yang sudah selesai harus dipilih lebih dulu supaya API tautan
+     * mengembalikan result_url, bukan tautan form yang sudah tidak berlaku.
+     */
+    private function findTicketInvitation(Workspace $workspace, string $ticketId): ?Invitation
+    {
+        $invitations = Invitation::withoutGlobalScopes()
+            ->where('workspace_id', $workspace->id)
+            ->where('ticket_id', $ticketId)
+            ->whereHas('survey', fn ($query) => $query->withoutGlobalScopes()->where('type', 'csat'))
+            ->withExists('response')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($invitations->isEmpty()) {
+            return null;
+        }
+
+        return $invitations->first(fn (Invitation $invitation): bool => $this->isCompleted($invitation))
+            ?? $invitations->first();
+    }
+
+    /**
+     * Undangan dianggap selesai bila completed_at terisi, atau bila baris
+     * respons sudah ada. Kasus kedua menangani data lama yang completed_at-nya
+     * tidak sempat terisi.
+     */
+    private function isCompleted(Invitation $invitation): bool
+    {
+        return $invitation->completed_at !== null
+            || (bool) ($invitation->response_exists ?? false);
     }
 
     private function whatsAppSettled(Invitation $invitation): bool
