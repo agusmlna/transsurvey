@@ -126,7 +126,9 @@ class CxpCsatLinkController
                 );
             }
 
-            $issued = $codes->issue($payload);
+            // Tiket CSAT boleh hanya punya nomor WA/nama. Hasil survei tetap
+            // bisa dibuka lewat SSO tanpa email customer.
+            $issued = $codes->issue($payload, false);
             $resultUrl = route('cxp.launch', [
                 'code' => $issued['code'],
                 'redirect' => 'responses.show',

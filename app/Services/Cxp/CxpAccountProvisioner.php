@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\DB;
  */
 class CxpAccountProvisioner
 {
-    public function provision(array $payload): CxpLaunchResult
+    public function provision(array $payload, bool $requireTicketEmail = true): CxpLaunchResult
     {
-        $identity = $this->identity($payload);
+        $identity = $this->identity($payload, $requireTicketEmail);
 
         return DB::transaction(function () use ($identity): CxpLaunchResult {
             $source = (string) config('cxp.external_source', 'transcxp');

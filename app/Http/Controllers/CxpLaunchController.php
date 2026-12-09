@@ -32,15 +32,22 @@ class CxpLaunchController
         $code = $request->query('code');
 
         try {
+            $requireTicketEmail = true;
+
             // Alur tanpa JWT: kode sekali pakai dari POST /api/cxp/launch-sessions.
             if (is_string($code) && trim($code) !== '') {
-                $payload = $codes->pull($code);
-                if ($payload === null) {
+                $stored = $codes->pull($code);
+                if ($stored === null) {
                     throw CxpSsoException::invalid(
                         'invalid_launch_code',
                         __('Kode peluncuran tidak valid atau sudah kedaluwarsa.')
                     );
                 }
+
+                $payload = $stored['payload'];
+                // Tautan hasil CSAT juga berlaku untuk tiket tanpa email
+                // (mis. tiket WhatsApp), sama seperti saat tautan dibuat.
+                $requireTicketEmail = $stored['require_ticket_email'];
             } else {
                 if (! is_string($token) || trim($token) === '' || strlen($token) > 8192) {
                     throw CxpSsoException::invalid('missing_token', __('Token SSO tidak ditemukan.'));
@@ -49,7 +56,7 @@ class CxpLaunchController
                 $payload = $verifier->verify(trim($token));
             }
 
-            $result = $provisioner->provision($payload);
+            $result = $provisioner->provision($payload, $requireTicketEmail);
 
             if (Auth::check()) {
                 Auth::logout();
