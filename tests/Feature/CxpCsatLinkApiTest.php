@@ -399,6 +399,36 @@ class CxpCsatLinkApiTest extends TestCase
         $this->assertSame(1, Invitation::withoutGlobalScopes()->count());
     }
 
+    public function test_result_link_for_whatsapp_only_ticket_can_be_opened(): void
+    {
+        $payload = $this->payload([
+            'ticket' => ['customer' => ['email' => null]],
+        ]);
+
+        $this->requestLink($payload)->assertCreated();
+        $invitation = Invitation::withoutGlobalScopes()->sole();
+
+        $surveyResponse = SurveyResponse::create([
+            'invitation_id' => $invitation->id,
+            'survey_id' => $invitation->survey_id,
+            'client_id' => $invitation->client_id,
+            'score' => 5,
+            'submitted_at' => now(),
+        ]);
+
+        $result = $this->requestLink($payload)
+            ->assertOk()
+            ->assertJsonPath('status', 'completed');
+
+        $resultUrl = (string) $result->json('result_url');
+        $path = parse_url($resultUrl, PHP_URL_PATH).'?'.parse_url($resultUrl, PHP_URL_QUERY);
+
+        // Tanpa perbaikan, provision() menolak payload tanpa customer.email
+        // dan halaman hasil tidak bisa dibuka.
+        $this->get($path)
+            ->assertRedirect(route('responses.show', ['response' => $surveyResponse->id]));
+    }
+
     public function test_completed_duplicate_invitation_wins_over_older_form_link(): void
     {
         $this->requestLink($this->payload())->assertCreated();
