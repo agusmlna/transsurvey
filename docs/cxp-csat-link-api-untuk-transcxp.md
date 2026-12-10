@@ -104,7 +104,9 @@ membangun dua kontrak.
 | `user.id` | Ya | ID user TransCXP; dipakai untuk audit log. |
 | `user.email` | Ya | Email valid. |
 | `project.code` | Ya | Harus sama dengan kode workspace di TransSurvey. |
-| `ticket.id` | Ya | Satu tiket saja. |
+| `ticket.id` | Ya | Nomor tiket (`id_ticket`, mis. `001206`). |
+| `ticket.id_ticket` | Tidak | Alternatif paling eksplisit untuk nomor tiket; diprioritaskan di atas `ticket.id`. |
+| `ticket.ticket_number` / `ticket.number` | Tidak | Alias lain yang juga diterima dan diprioritaskan di atas `ticket.id`. |
 | `ticket.status` | Tidak | Status tiket, mis. `Close`. |
 | `ticket.channel` | Tidak | Kanal tiket, mis. `whatsapp`. |
 | `ticket.agent.id` | Tidak | ID agent penangani; tampil di Kirim CSAT / detail hasil. |
@@ -121,7 +123,15 @@ email.
 
 Aturan:
 
-- `ticket.id` wajib; customer minimal punya salah satu identitas di atas.
+- Kirim **nomor tiket** (`id_ticket`, contoh `001206`) di `ticket.id`. Jangan
+  kirim `id` internal database TransCXP (contoh `1377617`): auto-send memakai
+  `id_ticket`, sehingga ID internal membuat undangan ganda untuk tiket yang
+  sama.
+- Kalau tersedia, kirim juga `ticket.id_ticket`. TransSurvey memprioritaskan
+  `ticket.id_ticket` → `ticket.ticket_number` → `ticket.number` →
+  `ticket.id`. Jadi payload yang masih mengirim `ticket.id` internal tetap
+  diterima, tetapi sebaiknya `id_ticket` ikut dikirim.
+- Customer minimal punya salah satu identitas di atas.
 - Kalau `customer.email` ada, email itu menjadi identitas client. Kalau tidak
   ada, nomor WA menjadi identitas. Kalau keduanya tidak ada, client baru dibuat
   dari nama (tidak bisa digabung antar tiket).

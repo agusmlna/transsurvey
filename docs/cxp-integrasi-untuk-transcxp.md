@@ -263,7 +263,8 @@ Penting:
 | `user.name` | Tidak | Kalau kosong, dipakai email. |
 | `project.code` | Ya | Kode project; menjadi kode workspace di TransSurvey. |
 | `project.name` | Tidak | Kalau kosong, dipakai `project.code`. |
-| `ticket.id` | Tidak | Opsional. Kalau dikirim, `customer.email` wajib ikut. |
+| `ticket.id` | Tidak | Opsional. Kalau dikirim, `customer.email` wajib ikut. Isi dengan nomor tiket (`id_ticket`), bukan `id` internal. |
+| `ticket.id_ticket` | Tidak | Nomor tiket eksplisit; diprioritaskan di atas `ticket.id`. |
 | `ticket.status` | Tidak | Sebaiknya string, mis. `open`, `resolved`. |
 | `ticket.channel` | Tidak | Sebaiknya string, mis. `whatsapp`, `email`. |
 | `customer.email` | Tidak | Wajib bila `ticket` dikirim. Email valid. |
@@ -396,7 +397,8 @@ TransSurvey dengan penanda `CXP SSO rejected`.
 | `user.name` | Tidak | Maksimal 255 karakter; kalau kosong dipakai email. |
 | `project.code` | Ya | Maksimal 100 karakter; menjadi kode workspace. |
 | `project.name` | Tidak | Maksimal 255 karakter; kalau kosong dipakai `project.code`. |
-| `ticket.id` | Tidak | Maksimal 100 karakter. |
+| `ticket.id` | Tidak | Maksimal 100 karakter. Isi nomor tiket (`id_ticket`), bukan `id` internal. |
+| `ticket.id_ticket` | Tidak | Maksimal 100 karakter; diprioritaskan di atas `ticket.id`. |
 | `ticket.status` | Tidak | Maksimal 100 karakter. Sebaiknya string enum. |
 | `ticket.channel` | Tidak | Maksimal 100 karakter. Sebaiknya string enum. |
 | `ticket.agent.id` | Tidak | Maksimal 191 karakter. ID agent di TransCXP. |

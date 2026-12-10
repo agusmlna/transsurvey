@@ -143,7 +143,16 @@ class CxpAccountProvisioner
         $projectCode = mb_strtolower($this->claim($payload, 'project.code', 100, true));
         $projectName = $this->claim($payload, 'project.name', 255) ?: $projectCode;
 
-        $ticketId = $this->claim($payload, 'ticket.id', 100);
+        // TransCXP punya dua identitas tiket: `id` (internal) dan `id_ticket`
+        // (nomor tiket yang tampil). Auto-send memakai id_ticket, jadi jalur
+        // SSO/tautan manual harus memprioritaskan id_ticket supaya undangan
+        // untuk tiket yang sama tidak dibuat dua kali.
+        $ticketId = $this->firstClaim($payload, [
+            'ticket.id_ticket',
+            'ticket.ticket_number',
+            'ticket.number',
+            'ticket.id',
+        ], 100);
         $ticketStatus = $this->claim($payload, 'ticket.status', 100);
         $channel = $this->claim($payload, 'ticket.channel', 100);
 

@@ -101,6 +101,23 @@ class CxpLaunchSessionTest extends TestCase
         $this->assertSame('6281234567890', session('cxp.context.customer.wa'));
     }
 
+    public function test_id_ticket_is_preferred_over_internal_ticket_id(): void
+    {
+        $payload = $this->payload([
+            'ticket' => [
+                'id' => 1377617,
+                'id_ticket' => '001206',
+                'customer' => ['name' => 'Sari', 'email' => 'sari@example.test'],
+            ],
+        ]);
+
+        $code = (string) $this->requestSession($payload)->assertCreated()->json('code');
+
+        $this->get(route('cxp.launch', ['code' => $code]))->assertRedirect(route('csat.send.index'));
+
+        $this->assertSame('001206', session('cxp.context.ticket.id'));
+    }
+
     public function test_result_redirect_opens_the_response_in_the_project_workspace(): void
     {
         $workspace = Workspace::create(['name' => 'Brand A', 'code' => 'brand-a']);

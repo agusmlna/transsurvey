@@ -131,7 +131,8 @@ Aturan klaim:
 | `user.name` | Tidak | Fallback ke email. |
 | `project.code` | Ya | Kode project; menjadi `workspaces.code`. |
 | `project.id`, `project.name` | Tidak | `name` menjadi nama workspace; fallback ke kode project. |
-| `ticket.id` | Tidak | Opsional. Jika dikirim, `customer.email` wajib ikut. Disimpan di sesi untuk Fase 4. |
+| `ticket.id` | Tidak | Opsional. Jika dikirim, `customer.email` wajib ikut. Isi nomor tiket (`id_ticket`, mis. `001206`), bukan `id` internal (mis. `1377617`). Disimpan di sesi untuk Fase 4. |
+| `ticket.id_ticket` | Tidak | Nomor tiket eksplisit; diprioritaskan di atas `ticket.id` (juga `ticket.ticket_number` dan `ticket.number`). |
 | `ticket.status`, `ticket.channel` | Tidak | Disimpan di sesi. String enum lebih disarankan daripada kode angka. |
 | `ticket.customer` | Tidak | Bentuk yang disarankan; customer menempel pada tiketnya. |
 | `customer.email` | Tidak | Wajib bila `ticket` dikirim. Email valid; boleh di dalam `ticket.customer` atau di level atas. |

@@ -107,7 +107,9 @@ Accept: application/json
 | `project.code` | Ya | Harus stabil, tidak berubah-ubah. |
 | `project.name` | Tidak | Kalau kosong dipakai `project.code`. |
 | `ticket` | Tidak | Satu objek tiket saja. |
-| `ticket.id` | Tidak | ID tiket di TransCXP. |
+| `ticket.id` | Tidak | ID tiket di TransCXP. Kirim nomor tiket (`id_ticket`, mis. `001206`), bukan `id` internal. |
+| `ticket.id_ticket` | Tidak | Nomor tiket eksplisit; diprioritaskan di atas `ticket.id`. |
+| `ticket.ticket_number` / `ticket.number` | Tidak | Alias nomor tiket yang juga diprioritaskan di atas `ticket.id`. |
 | `ticket.status` | Tidak | Status tiket, mis. `open`, `solved`. |
 | `ticket.channel` | Tidak | Kanal tiket, mis. `whatsapp`, `email`. |
 | `ticket.customer` | Wajib bila `ticket` dikirim | Berada di dalam `ticket`, minimal `email`. |
@@ -116,6 +118,11 @@ Accept: application/json
 Aturan:
 
 - `user.id`, `user.email`, dan `project.code` wajib.
+- Untuk `ticket.id`, pakai nomor tiket (`id_ticket`), bukan `id` internal
+  database TransCXP. Contoh: `ticket.id = "001206"`, bukan `"1377617"`.
+  TransSurvey memprioritaskan `ticket.id_ticket` → `ticket.ticket_number` →
+  `ticket.number` → `ticket.id`, jadi mengirim `ticket.id_ticket` sekaligus
+  membuat ID yang dipakai selalu benar.
 - `ticket` dan `customer` harus dikirim bersama; `customer` berada di dalam `ticket`.
 - `customer.wa` opsional. Isi nomor WhatsApp customer (contoh `081234567890`);
   TransSurvey menormalkannya menjadi format `62...` untuk kebutuhan broadcast.

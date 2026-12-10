@@ -86,6 +86,7 @@ pernah terlihat pada status pilihan workspace.
 | Project belum punya snapshot | Run pertama hanya **baseline**: simpan semua tiket pada status pilihan, tidak mengirim |
 | Project sudah punya snapshot | Kirim hanya tiket yang belum ada di snapshot |
 | Tiket sudah punya undangan CSAT | Dilewati (unique `workspace + ticket_id`) |
+| Tiket sudah punya undangan lewat ID internal TransCXP | Dilewati; undangan dari `csat-links`/SSO dengan `ticket.id` internal tetap diakui, jadi tiket tidak dapat undangan kedua |
 | Tiket tidak punya email / email tidak valid | Dilewati, tetap dicatat di snapshot |
 | Scan satu project gagal di tengah | Snapshot project itu tidak ditulis; tiket yang terlewat dianggap baru pada run berikutnya |
 | Project gagal | Project lain tetap diproses |
@@ -471,6 +472,13 @@ hanya project itu yang dipanggil.
 - Satu `ticket_id` hanya punya satu undangan CSAT per workspace. Run berikutnya
   melewati tiket itu bila sudah `sent_at`, `completed_at`, punya email aktif,
   atau punya pesan WhatsApp yang sudah diterima (sent/delivered/read).
+- Tiket juga dilewati bila sudah punya undangan dengan **ID internal** TransCXP
+  (`id` dari API, mis. `1377617`) untuk `id_ticket` yang sama. Undangan seperti
+  ini biasanya dibuat lewat `csat-links`/SSO dan tidak punya `sent_at`; tetap
+  dihitung sudah ada supaya tiket tidak dikirimi tautan kedua.
+- `ticket.id_ticket`, `ticket.ticket_number`, dan `ticket.number` diprioritaskan
+  di atas `ticket.id` saat klaim SSO/`csat-links`, sehingga satu tiket memakai
+  satu nomor tiket yang konsisten.
 - Delivery WhatsApp yang `failed` tidak dihitung selesai: tiket dicoba lagi pada
   run berikutnya selama gangguan bersifat sementara. Dedupe
   `csat-wa:<invitation_id>` mencegah baris ganda.
