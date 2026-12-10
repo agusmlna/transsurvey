@@ -594,6 +594,20 @@ class CxpSsoTest extends TestCase
         $this->assertNull(session('cxp.context.customer'));
     }
 
+    public function test_ticket_number_is_preferred_over_internal_id(): void
+    {
+        $payload = $this->payload([
+            'ticket' => [
+                'id' => 1377617,
+                'id_ticket' => '001206',
+            ],
+        ]);
+
+        $this->launch($payload)->assertRedirect(route('csat.send.index'));
+
+        $this->assertSame('001206', session('cxp.context.ticket.id'));
+    }
+
     public function test_ticket_without_customer_is_rejected(): void
     {
         $payload = $this->payload();

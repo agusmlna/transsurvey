@@ -42,6 +42,10 @@ Berikut update terbaru kontrak CSAT TransSurvey.
 3. Link langsung ke hasil survey (by ticket_id):
    cukup panggil csat-links dengan ticket.id yang sama.
    Kalau sudah diisi, balasannya memuat `result_url`.
+   Penting: `ticket.id` harus berisi nomor tiket (`id_ticket`,
+   contoh `001206`), bukan `id` internal database TransCXP
+   (contoh `1377617`). Kalau tersedia, kirim juga `ticket.id_ticket`;
+   TransSurvey memprioritaskannya di atas `ticket.id`.
 
 4. Link SSO langsung ke halaman config auto send:
    GET /cxp/launch?token=<JWT>&redirect=csat.settings.edit
@@ -156,7 +160,8 @@ Sama dengan payload launch session:
 | `user.id` | Ya | ID agent TransCXP, untuk audit log. |
 | `user.email` | Ya | Email valid. |
 | `project.code` | Ya | Harus sama dengan `workspaces.code` di TransSurvey. Tanpa fallback lintas project. |
-| `ticket.id` | Ya | Satu tiket saja. |
+| `ticket.id` | Ya | Satu tiket saja. Isi nomor tiket (`id_ticket`, contoh `001206`), bukan `id` internal. |
+| `ticket.id_ticket` | Tidak | Nomor tiket eksplisit; diprioritaskan di atas `ticket.id`. |
 | `ticket.status` | Tidak | Mis. `Close`. |
 | `ticket.channel` | Tidak | Mis. `whatsapp`, `email`. |
 | `ticket.agent.id` | Tidak | ID agent penangani di TransCXP. |
@@ -231,12 +236,30 @@ Sama dengan payload launch session:
 Tidak ada endpoint baru. Caranya:
 
 1. Panggil `POST /api/cxp/csat-links` dengan `ticket.id` yang sama.
+   Isi `ticket.id` dengan nomor tiket (`id_ticket`, contoh `001206`), bukan
+   `id` internal database (contoh `1377617`). Kalau tersedia, sertakan juga
+   `ticket.id_ticket`. Ini mencegah undangan ganda saat auto-send berjalan,
+   karena auto-send mencocokkan tiket lewat `id_ticket`.
 2. Kalau `status: completed`, buka `result_url` di browser.
 3. TransSurvey login otomatis (SSO), lalu mengarahkan ke `/responses/{id}`.
 
 `result_url` bersifat **sekali pakai** dan kedaluwarsa dalam `expires_in` detik.
 Kalau kedaluwarsa atau sudah dipakai, panggil ulang `csat-links` untuk mendapat
 kode baru. Tidak perlu menyimpan `response_id` di TransCXP.
+
+### Pencegahan undangan ganda
+
+Auto-send TransSurvey berjalan tiap 30 menit dan membaca tiket lewat
+`id_ticket`. Supaya tiket yang sudah pernah dibuatkan tautan lewat `csat-links`
+atau SSO tidak dikirimi undangan kedua:
+
+- TransSurvey memprioritaskan `ticket.id_ticket` di atas `ticket.id`.
+- Saat auto-send, TransSurvey juga mengecek undangan yang tersimpan dengan
+  **ID internal** tiket (`id` dari API). Kalau tiket yang sama sudah punya
+  undangan lewat ID internal, tiket dilewati.
+
+Tetap disarankan TransCXP mengirim nomor tiket (`id_ticket`) agar semua laporan
+dan riwayat memakai satu identitas yang konsisten.
 
 ---
 

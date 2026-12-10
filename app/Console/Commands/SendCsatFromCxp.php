@@ -372,10 +372,27 @@ class SendCsatFromCxp extends Command
         );
 
         $existing = $this->existingTicketIds($workspace->id, array_keys($newRows));
+
+        // SSO/tautan manual bisa menyimpan id internal TransCXP (`id`),
+        // sedangkan auto-send memakai `id_ticket`. Undangan yang sudah ada
+        // lewat ID internal tetap harus dianggap ada supaya tiket yang sama
+        // tidak dibuatkan undangan kedua.
+        $internalIds = [];
+
+        foreach ($newRows as $row) {
+            $internalId = $this->internalTicketId($row);
+
+            if ($internalId !== '') {
+                $internalIds[] = $internalId;
+            }
+        }
+
+        $existingByInternalId = $this->existingTicketIds($workspace->id, $internalIds, true);
         $toRemember = [];
 
         foreach ($newRows as $rowTicketId => $row) {
             $rowTicketId = (string) $rowTicketId;
+            $internalTicketId = $this->internalTicketId($row);
             $rawEmail = mb_strtolower($this->value($row, ['customer.email', 'email', 'customer_email']));
             $email = $rawEmail;
 
@@ -423,7 +440,10 @@ class SendCsatFromCxp extends Command
                 continue;
             }
 
-            if (isset($existing[$rowTicketId])) {
+            $alreadyExists = isset($existing[$rowTicketId])
+                || ($internalTicketId !== '' && isset($existingByInternalId[$internalTicketId]));
+
+            if ($alreadyExists) {
                 $counts['sudah_ada']++;
                 $toRemember[] = $rowTicketId;
 
@@ -881,10 +901,14 @@ class SendCsatFromCxp extends Command
      * ulang setelah gangguan sementara. Delivery berstatus failed juga tidak
      * dihitung: belum ada pesan yang diterima customer.
      *
+     * $includeUnsent dipakai untuk ID internal: undangan dari SSO/tautan manual
+     * tidak punya sent_at milik TransSurvey, tetapi tetap berarti tiket sudah
+     * pernah dibuatkan tautan.
+     *
      * @param  array<int, string>  $ticketIds
      * @return array<string, true>
      */
-    private function existingTicketIds(int $workspaceId, array $ticketIds): array
+    private function existingTicketIds(int $workspaceId, array $ticketIds, bool $includeUnsent = false): array
     {
         $ticketIds = array_values(array_filter($ticketIds, fn ($id) => trim((string) $id) !== ''));
 
@@ -911,7 +935,8 @@ class SendCsatFromCxp extends Command
 
         foreach ($invitations as $invitation) {
             if (
-                $invitation->completed_at !== null
+                $includeUnsent
+                || $invitation->completed_at !== null
                 || $invitation->sent_at !== null
                 || (bool) $invitation->active_email_exists
                 || (bool) $invitation->settled_whatsapp_exists
@@ -921,6 +946,14 @@ class SendCsatFromCxp extends Command
         }
 
         return $existing;
+    }
+
+    /**
+     * ID internal tiket TransCXP (`id`), kalau dikirim API.
+     */
+    private function internalTicketId(array $row): string
+    {
+        return trim((string) ($row['id'] ?? ''));
     }
 
     /**

@@ -153,6 +153,24 @@ class CxpCsatLinkApiTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_id_ticket_is_preferred_over_internal_ticket_id(): void
+    {
+        $response = $this->requestLink($this->payload([
+            'ticket' => [
+                'id' => 1377617,
+                'id_ticket' => '001206',
+            ],
+        ]));
+
+        $response->assertCreated()->assertJsonPath('ticket_id', '001206');
+
+        $this->assertDatabaseHas('invitations', [
+            'workspace_id' => $this->workspace->id,
+            'ticket_id' => '001206',
+        ]);
+        $this->assertDatabaseMissing('invitations', ['ticket_id' => '1377617']);
+    }
+
     public function test_same_ticket_reuses_the_same_link(): void
     {
         $first = $this->requestLink($this->payload())->assertCreated();

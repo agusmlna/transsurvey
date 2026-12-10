@@ -322,6 +322,46 @@ class CxpCsatAutoSendTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_ticket_is_not_sent_when_internal_id_already_has_csat(): void
+    {
+        $this->seedSnapshot('brand-a');
+        $this->existingInvitation('1377617', ['completed_at' => now()]);
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[
+                $this->ticketStatus('001206', 'sari@example.test', ['id' => 1377617]),
+            ]],
+        ]);
+
+        [$exitCode, $output] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('Sudah pernah dibuatkan CSAT', $output);
+        $this->assertSame(['1377617'], Invitation::withoutGlobalScopes()->pluck('ticket_id')->all());
+        $this->assertSame(0, EmailDelivery::count());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_ticket_is_not_sent_when_internal_id_link_exists_without_sent_at(): void
+    {
+        $this->seedSnapshot('brand-a');
+        $this->existingInvitation('1377617');
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[
+                $this->ticketStatus('001206', 'sari@example.test', ['id' => 1377617]),
+            ]],
+        ]);
+
+        [$exitCode, $output] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('Sudah pernah dibuatkan CSAT', $output);
+        $this->assertSame(1, Invitation::withoutGlobalScopes()->count());
+        $this->assertSame(0, EmailDelivery::count());
+        Queue::assertNothingPushed();
+    }
+
     public function test_all_pages_are_read_until_last_page(): void
     {
         $this->seedSnapshot('brand-a');
