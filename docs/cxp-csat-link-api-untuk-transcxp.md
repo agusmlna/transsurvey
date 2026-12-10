@@ -126,7 +126,10 @@ Aturan:
 - Kirim **nomor tiket** (`id_ticket`, contoh `001206`) di `ticket.id`. Jangan
   kirim `id` internal database TransCXP (contoh `1377617`): auto-send memakai
   `id_ticket`, sehingga ID internal membuat undangan ganda untuk tiket yang
-  sama.
+  sama. Ini bukan sekadar anjuran: endpoint auto-send tidak mengirim ID
+  internal dan ID internal tidak bisa dicari lewat API tiket (diuji 10 Des
+  2026), jadi server **tidak punya cara** mencocokkan undangan ber-ID internal
+  dengan tiket yang diproses auto-send.
 - Kalau tersedia, kirim juga `ticket.id_ticket`. TransSurvey memprioritaskan
   `ticket.id_ticket` → `ticket.ticket_number` → `ticket.number` →
   `ticket.id`. Jadi payload yang masih mengirim `ticket.id` internal tetap

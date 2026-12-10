@@ -173,6 +173,15 @@ Sama dengan payload launch session:
 
 \* Wajib salah satu: `email`, `wa`, atau `name`. Tiket WhatsApp boleh tanpa email.
 
+> **Wajib: kirim nomor tiket, bukan ID internal.** Endpoint auto-send
+> TransSurvey (`/api/v1/dataTicketByStatus`) tidak mengirim ID internal (`id`),
+> dan tidak ada endpoint untuk mencari nomor tiket dari ID internal (diuji
+> 10 Des 2026: filter `id` diabaikan, `/api/v2/tickets/{id}` = 404). Kalau
+> `ticket.id` berisi ID internal, TransSurvey tidak bisa mencocokkannya dengan
+> tiket yang diproses auto-send, sehingga tiket yang sama berisiko mendapat
+> tautan kedua. Isi `ticket.id` (atau `ticket.id_ticket`) dengan nomor tiket
+> seperti `001206`.
+
 ### 2.3 Balasan — form belum diisi (`201 Created` / `200 OK`)
 
 ```json

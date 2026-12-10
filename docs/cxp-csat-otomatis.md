@@ -475,7 +475,14 @@ hanya project itu yang dipanggil.
 - Tiket juga dilewati bila sudah punya undangan dengan **ID internal** TransCXP
   (`id` dari API, mis. `1377617`) untuk `id_ticket` yang sama. Undangan seperti
   ini biasanya dibuat lewat `csat-links`/SSO dan tidak punya `sent_at`; tetap
-  dihitung sudah ada supaya tiket tidak dikirimi tautan kedua.
+  dihitung sudah ada supaya tiket tidak dikirimi tautan kedua. Pengaman ini
+  hanya aktif bila baris API benar-benar memuat `id`.
+- Per 10 Des 2026 `/api/v1/dataTicketByStatus` **tidak** mengirim `id` (29
+  kolom, tanpa objek `customer`; customer flat: `email`, `wa`,
+  `name_customer`). ID internal juga tidak bisa dicari lewat `/api/v2/tickets`
+  (filter `id` diabaikan; `/api/v2/tickets/{id}` = 404). Karena itu
+  `csat-links`/SSO **wajib** mengirim nomor tiket: kalau payload hanya berisi
+  ID internal, undangan ganda tidak bisa dicegah oleh server.
 - `ticket.id_ticket`, `ticket.ticket_number`, dan `ticket.number` diprioritaskan
   di atas `ticket.id` saat klaim SSO/`csat-links`, sehingga satu tiket memakai
   satu nomor tiket yang konsisten.
