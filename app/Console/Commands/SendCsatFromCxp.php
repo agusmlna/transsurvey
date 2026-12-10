@@ -11,6 +11,7 @@ use App\Services\Csat\CsatSettings;
 use App\Services\Csat\CsatWhatsAppTemplate;
 use App\Services\Csat\WhatsAppNumber;
 use App\Services\Cxp\CxpApiClient;
+use App\Services\Cxp\CxpTicketResolver;
 use App\Services\Cxp\CxpWhatsAppClient;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
@@ -64,6 +65,7 @@ class SendCsatFromCxp extends Command
         CsatWhatsAppTemplate $waTemplate,
     ): int {
         $client = CxpApiClient::fromConfig();
+        $resolver = new CxpTicketResolver($client);
 
         $send = (bool) $this->option('send');
         $ticketId = trim((string) $this->option('ticket'));
@@ -124,6 +126,7 @@ class SendCsatFromCxp extends Command
             'autosend_off' => 0,
             'project_gagal' => 0,
             'sudah_ada' => 0,
+            'cocok_id_internal' => 0,
             'wa_dikirim' => 0,
             'wa_gagal' => 0,
             'wa_belum_siap' => 0,
@@ -199,6 +202,7 @@ class SendCsatFromCxp extends Command
             try {
                 $stop = $this->processWorkspace(
                     $client,
+                    $resolver,
                     $invitations,
                     $router,
                     $waClient,
@@ -245,6 +249,7 @@ class SendCsatFromCxp extends Command
                 ['Workspace autosend OFF', $counts['autosend_off']],
                 ['Project gagal diproses', $counts['project_gagal']],
                 ['Sudah pernah dibuatkan CSAT', $counts['sudah_ada']],
+                ['Cegah dobel lewat ID internal', $counts['cocok_id_internal']],
                 [$send ? 'Email diantrekan' : 'Akan diantrekan', $send ? $counts['dikirim'] : $counts['akan_dikirim']],
                 ['WhatsApp dikirim', $counts['wa_dikirim']],
                 ['WhatsApp gagal', $counts['wa_gagal']],
@@ -286,6 +291,7 @@ class SendCsatFromCxp extends Command
      */
     private function processWorkspace(
         CxpApiClient $client,
+        CxpTicketResolver $resolver,
         CsatInvitationService $invitations,
         CsatChannelRouter $router,
         CxpWhatsAppClient $waClient,
@@ -440,11 +446,31 @@ class SendCsatFromCxp extends Command
                 continue;
             }
 
-            $alreadyExists = isset($existing[$rowTicketId])
-                || ($internalTicketId !== '' && isset($existingByInternalId[$internalTicketId]));
+            $matchedInternalId = $internalTicketId !== ''
+                && isset($existingByInternalId[$internalTicketId]);
+            $alreadyExists = isset($existing[$rowTicketId]) || $matchedInternalId;
+
+            // Sumber status tidak mengirim `id` internal, jadi ID internal hanya
+            // bisa diketahui lewat pencarian nomor tiket di /api/v2/tickets.
+            // Lakukan hanya untuk tiket yang belum punya undangan nomor tiket.
+            if (! $alreadyExists && $internalTicketId === '') {
+                $internalTicketId = $resolver->internalIdFor($rowTicketId, $token);
+            }
+
+            if (! $alreadyExists && $internalTicketId !== '') {
+                $matchedInternalId = isset($existingByInternalId[$internalTicketId])
+                    || $this->existingTicketIds($workspace->id, [$internalTicketId], true) !== [];
+
+                $alreadyExists = $matchedInternalId;
+            }
 
             if ($alreadyExists) {
                 $counts['sudah_ada']++;
+
+                if ($matchedInternalId) {
+                    $counts['cocok_id_internal']++;
+                }
+
                 $toRemember[] = $rowTicketId;
 
                 continue;

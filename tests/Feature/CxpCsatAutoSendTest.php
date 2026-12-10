@@ -120,10 +120,11 @@ class CxpCsatAutoSendTest extends TestCase
      *
      * @param  array<string, array<int, array<int, array<string, mixed>>>>  $projects  project code => halaman => baris
      * @param  array<int, string>  $failingProjects
+     * @param  array<string, int|string>  $internalIds  id_ticket => id internal (untuk lookup /api/v2/tickets)
      */
-    private function fakeStatusTickets(array $projects, array $failingProjects = []): void
+    private function fakeStatusTickets(array $projects, array $failingProjects = [], array $internalIds = []): void
     {
-        Http::fake(function (Request $request) use ($projects, $failingProjects) {
+        Http::fake(function (Request $request) use ($projects, $failingProjects, $internalIds) {
             if (str_contains($request->url(), '/api/v1/login-user')) {
                 return Http::response([
                     'statusCode' => 200,
@@ -137,6 +138,25 @@ class CxpCsatAutoSendTest extends TestCase
             }
 
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            // Lookup nomor tiket -> ID internal dipakai untuk mencegah undangan
+            // kedua dari tombol CSAT yang hanya mengirim ID internal.
+            if (str_contains($request->url(), '/api/v2/tickets')) {
+                $lookup = trim((string) ($query['id_ticket'] ?? ''));
+                $internal = $internalIds[$lookup] ?? null;
+
+                return Http::response([
+                    'statusCode' => 200,
+                    'message' => 'ok',
+                    'data' => $internal === null ? [] : [[
+                        'id' => $internal,
+                        'id_ticket' => $lookup,
+                        'customer' => ['email' => 'sari@example.test'],
+                    ]],
+                    'meta' => ['current_page' => 1, 'last_page' => 1],
+                ], 200);
+            }
+
             $project = (string) ($query['project'] ?? '');
 
             if (in_array($project, $failingProjects, true)) {
@@ -358,6 +378,27 @@ class CxpCsatAutoSendTest extends TestCase
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('Sudah pernah dibuatkan CSAT', $output);
         $this->assertSame(1, Invitation::withoutGlobalScopes()->count());
+        $this->assertSame(0, EmailDelivery::count());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_ticket_is_not_sent_when_internal_id_is_found_by_ticket_number(): void
+    {
+        $this->seedSnapshot('brand-a');
+
+        // Undangan berasal dari tombol CSAT TransCXP: hanya ada ID internal,
+        // tanpa sent_at, sedangkan baris status hanya memuat nomor tiket.
+        $this->existingInvitation('1379210');
+
+        $this->fakeStatusTickets([
+            'brand-a' => [[$this->ticketStatus('001210')]],
+        ], [], ['001210' => 1379210]);
+
+        [$exitCode, $output] = $this->runCommand(['--send' => true]);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('Cegah dobel lewat ID internal', $output);
+        $this->assertSame(['1379210'], Invitation::withoutGlobalScopes()->pluck('ticket_id')->all());
         $this->assertSame(0, EmailDelivery::count());
         Queue::assertNothingPushed();
     }
