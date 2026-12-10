@@ -153,6 +153,11 @@ return [
         // 0 = baca semua halaman per project.
         'max_pages' => max(0, (int) env('CXP_CSAT_MAX_PAGES', 0)),
 
+        // Batas halaman saat menerjemahkan ID internal TransCXP menjadi nomor
+        // tiket (tombol CSAT hanya mengirim ID internal). Server /api/v2/tickets
+        // membatasi 20 baris per halaman. Default 10 = 200 tiket terbaru.
+        'resolve_max_pages' => max(1, (int) env('CXP_CSAT_RESOLVE_MAX_PAGES', 10)),
+
         /*
         | Routing kanal (Fase 6b). Nilai source dibandingkan tanpa peduli
         | huruf besar/kecil, spasi, garis bawah, atau tanda hubung:

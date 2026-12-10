@@ -3,6 +3,7 @@
 namespace App\Services\Csat;
 
 use App\Models\{Client, Invitation, Survey, WhatsAppDelivery, Workspace};
+use App\Services\Cxp\CxpTicketResolver;
 use App\Services\DeliveryService;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +21,8 @@ class CsatInvitationService
     public const OUTCOME_ALREADY_SENT = 'already_sent';
     public const OUTCOME_COMPLETED = 'completed';
     public const OUTCOME_WHATSAPP_PENDING = 'whatsapp_pending';
+
+    private ?CxpTicketResolver $resolver = null;
 
     public function __construct(private readonly DeliveryService $delivery) {}
 
@@ -61,14 +64,15 @@ class CsatInvitationService
             ]);
         }
 
-        [$ticketId, $customerEmail, $customerName, $customerWa] = $this->recipient($ticket, $customer);
+        [$ticketId, $customerEmail, $customerName, $customerWa, $ticketAliases] = $this->recipient($ticket, $customer);
         $agent = $this->normalizedAgent($agent);
 
         $client = $this->client($workspace, $customerName, $customerEmail, $customerWa);
 
         // Satu tiket hanya boleh menerima satu tautan CSAT, walaupun template
-        // yang dipilih berbeda pada klik berikutnya.
-        $invitation = $this->findTicketInvitation($workspace, $ticketId);
+        // yang dipilih berbeda pada klik berikutnya, dan walaupun tiket yang
+        // sama datang dengan nomor tiket (001210) atau ID internal (1379210).
+        $invitation = $this->findTicketInvitation($workspace, $ticketAliases);
 
         if ($invitation !== null && $this->isCompleted($invitation)) {
             return ['outcome' => self::OUTCOME_COMPLETED, 'invitation' => $invitation];
@@ -149,10 +153,10 @@ class CsatInvitationService
         Survey $template,
         array $agent = [],
     ): array {
-        [$ticketId, $customerEmail, $customerName, $customerWa] = $this->recipient($ticket, $customer, false);
+        [$ticketId, $customerEmail, $customerName, $customerWa, $ticketAliases] = $this->recipient($ticket, $customer, false);
         $agent = $this->normalizedAgent($agent);
 
-        $invitation = $this->findTicketInvitation($workspace, $ticketId);
+        $invitation = $this->findTicketInvitation($workspace, $ticketAliases);
 
         if ($invitation !== null && $this->isCompleted($invitation)) {
             return ['invitation' => $invitation, 'created' => false, 'completed' => true];
@@ -233,7 +237,7 @@ class CsatInvitationService
         string $templateId,
         array $agent = [],
     ): array {
-        [$ticketId, , , $customerWa] = $this->recipient($ticket, $customer, false);
+        [, , , $customerWa, $ticketAliases] = $this->recipient($ticket, $customer, false);
 
         if ($customerWa === '') {
             throw ValidationException::withMessages([
@@ -241,7 +245,7 @@ class CsatInvitationService
             ]);
         }
 
-        $invitation = $this->findTicketInvitation($workspace, $ticketId);
+        $invitation = $this->findTicketInvitation($workspace, $ticketAliases);
 
         if ($invitation !== null && $this->isCompleted($invitation)) {
             return ['outcome' => self::OUTCOME_COMPLETED, 'invitation' => $invitation, 'delivery' => null, 'reason' => 'completed'];
@@ -346,12 +350,17 @@ class CsatInvitationService
      * berubah (unique key memakai survey_id + client_id + ticket_id). Undangan
      * yang sudah selesai harus dipilih lebih dulu supaya API tautan
      * mengembalikan result_url, bukan tautan form yang sudah tidak berlaku.
+     *
+     * $ticketIds berisi nilai asli dan nomor tiket hasil terjemahan, supaya
+     * undangan yang tersimpan dengan salah satunya tetap ditemukan.
+     *
+     * @param  array<int, string>  $ticketIds
      */
-    private function findTicketInvitation(Workspace $workspace, string $ticketId): ?Invitation
+    private function findTicketInvitation(Workspace $workspace, array $ticketIds): ?Invitation
     {
         $invitations = Invitation::withoutGlobalScopes()
             ->where('workspace_id', $workspace->id)
-            ->where('ticket_id', $ticketId)
+            ->whereIn('ticket_id', $ticketIds)
             ->whereHas('survey', fn ($query) => $query->withoutGlobalScopes()->where('type', 'csat'))
             ->withExists('response')
             ->orderByDesc('id')
@@ -416,11 +425,12 @@ class CsatInvitationService
      *
      * @param  array{ticket_id: string, ticket_status?: string, channel?: string}  $ticket
      * @param  array{name?: string, email?: string, wa?: string}  $customer
-     * @return array{0: string, 1: string, 2: string, 3: string}
+     * @return array{0: string, 1: string, 2: string, 3: string, 4: array<int, string>}
+     *         [ticketId kanonik, email, nama, wa, semua identitas tiket yang sama]
      */
     private function recipient(array $ticket, array $customer, bool $requireEmail = true): array
     {
-        $ticketId = trim((string) ($ticket['ticket_id'] ?? ''));
+        $rawTicketId = trim((string) ($ticket['ticket_id'] ?? ''));
         $customerEmail = mb_strtolower(trim((string) ($customer['email'] ?? '')));
         $customerName = trim((string) ($customer['name'] ?? ''));
         $customerWa = WhatsAppNumber::normalize((string) ($customer['wa'] ?? ''));
@@ -435,7 +445,7 @@ class CsatInvitationService
             ? $customerEmail === ''
             : ($customerEmail === '' && $customerWa === '' && $customerName === '');
 
-        if ($ticketId === '' || $missingIdentity) {
+        if ($rawTicketId === '' || $missingIdentity) {
             throw ValidationException::withMessages([
                 'context' => __('Data tiket dan customer tidak ditemukan. Buka CSAT dari tiket TransCXP terlebih dahulu.'),
             ]);
@@ -449,7 +459,52 @@ class CsatInvitationService
 
         $customerName = $customerName !== '' ? $customerName : ($customerEmail !== '' ? $customerEmail : $customerWa);
 
-        return [$ticketId, $customerEmail, $customerName, $customerWa];
+        [$ticketId, $ticketAliases] = $this->canonicalTicket($rawTicketId, $customerEmail);
+
+        return [$ticketId, $customerEmail, $customerName, $customerWa, $ticketAliases];
+    }
+
+    /**
+     * Satukan dua identitas tiket TransCXP ke satu nilai kanonik.
+     *
+     * - `id`        : ID internal (1379210), dikirim tombol CSAT / halaman Kirim CSAT;
+     * - `id_ticket` : nomor tiket (001210), dipakai autosend.
+     *
+     * Nilai kanonik yang disimpan di invitations.ticket_id selalu nomor tiket
+     * kalau bisa diterjemahkan, jadi manual dan autosend untuk tiket baru
+     * selalu bertemu di satu undangan (satu URL survey). Nomor tiket tidak
+     * perlu diterjemahkan balik. Kalau API TransCXP tidak menjawab, nilai asli
+     * dipakai (perilaku lama).
+     *
+     * @return array{0: string, 1: array<int, string>}
+     */
+    private function canonicalTicket(string $rawTicketId, string $customerEmail): array
+    {
+        $resolver = $this->resolver();
+        $canonical = $rawTicketId;
+        $aliases = [$rawTicketId];
+
+        try {
+            if ($resolver->looksLikeInternalId($rawTicketId)) {
+                $number = $resolver->ticketNumberForInternalId($rawTicketId, $customerEmail);
+
+                if ($number !== '' && $number !== $rawTicketId) {
+                    $canonical = $number;
+                    $aliases[] = $number;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Resolver tidak boleh menggagalkan pengiriman; paling buruk
+            // perilaku kembali ke pencocokan nilai asli.
+            report($e);
+        }
+
+        return [$canonical, array_values(array_unique($aliases))];
+    }
+
+    private function resolver(): CxpTicketResolver
+    {
+        return $this->resolver ??= CxpTicketResolver::fromConfig();
     }
 
     private function client(Workspace $workspace, string $customerName, string $customerEmail, string $customerWa = ''): Client

@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\{Client, EmailDelivery, Invitation, Survey, SurveyResponse, User, Workspace};
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\{Cache, Queue};
+use Illuminate\Support\Facades\{Cache, Http, Queue};
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -169,6 +169,54 @@ class CxpCsatLinkApiTest extends TestCase
             'ticket_id' => '001206',
         ]);
         $this->assertDatabaseMissing('invitations', ['ticket_id' => '1377617']);
+    }
+
+    public function test_internal_ticket_id_is_resolved_to_ticket_number(): void
+    {
+        config([
+            'cxp.api.base_url' => 'https://cxp.test',
+            'cxp.api.email' => 'api@cxp.test',
+            'cxp.api.password' => 'secret',
+        ]);
+
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/api/v1/login-user')) {
+                return Http::response([
+                    'userInfo' => ['token' => 'token-1'],
+                ], 200);
+            }
+
+            return Http::response([
+                'statusCode' => 200,
+                'message' => 'ok',
+                'data' => [[
+                    'id' => 1379210,
+                    'id_ticket' => '001210',
+                    'customer' => ['email' => 'sari@example.test'],
+                ]],
+                'meta' => ['current_page' => 1, 'last_page' => 1],
+            ], 200);
+        });
+
+        $response = $this->requestLink($this->payload([
+            'ticket' => [
+                'id' => 1379210,
+                'status' => 'Close',
+                'channel' => 'Email',
+                'customer' => [
+                    'name' => 'Sari',
+                    'email' => 'sari@example.test',
+                ],
+            ],
+        ]));
+
+        $response->assertCreated()->assertJsonPath('ticket_id', '001210');
+
+        $this->assertDatabaseHas('invitations', [
+            'workspace_id' => $this->workspace->id,
+            'ticket_id' => '001210',
+        ]);
+        $this->assertDatabaseMissing('invitations', ['ticket_id' => '1379210']);
     }
 
     public function test_same_ticket_reuses_the_same_link(): void

@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\CxpSsoException;
 use App\Models\{Invitation, Workspace};
 use App\Services\Csat\{CsatChannelRouter, CsatEmailTemplate, CsatInvitationService, CsatWhatsAppTemplate};
-use App\Services\Cxp\{CxpAccountProvisioner, CxpClaimNormalizer, CxpLaunchCodeStore};
+use App\Services\Cxp\{CxpAccountProvisioner, CxpClaimNormalizer, CxpLaunchCodeStore, CxpTicketResolver};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -74,6 +74,31 @@ class CxpCsatLinkController
                 'workspace_not_found',
                 404,
             );
+        }
+
+        // Tombol CSAT di TransCXP hanya mengirim `ticket.id` (ID internal),
+        // sedangkan auto-send memakai nomor tiket. Terjemahkan di sini supaya
+        // tiket yang sama tidak mendapat undangan kedua. Kalau pemetaan gagal,
+        // nilai asli tetap dipakai dan command auto-send masih mencocokkan ID
+        // internal dari sisi sebaliknya.
+        $resolver = CxpTicketResolver::fromConfig();
+        $rawTicketId = (string) ($identity['ticket_id'] ?? '');
+
+        if ($resolver->looksLikeInternalId($rawTicketId)) {
+            $resolvedTicketId = $resolver->ticketNumberForInternalId(
+                $rawTicketId,
+                (string) ($identity['customer_email'] ?? ''),
+            );
+
+            if ($resolvedTicketId !== '' && $resolvedTicketId !== $rawTicketId) {
+                Log::info('CXP CSAT internal ticket id resolved', [
+                    'workspace' => $workspace->code,
+                    'internal_id' => $rawTicketId,
+                    'ticket' => $resolvedTicketId,
+                ]);
+
+                $identity['ticket_id'] = $resolvedTicketId;
+            }
         }
 
         $template = $invitations->defaultTemplate($workspace);
