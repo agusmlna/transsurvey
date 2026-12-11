@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\CxpSsoException;
 use App\Models\{Invitation, Workspace};
-use App\Services\Csat\{CsatChannelRouter, CsatEmailTemplate, CsatInvitationService, CsatSettings, CsatWhatsAppTemplate};
+use App\Services\Csat\{CsatChannelRouter, CsatEmailTemplate, CsatInvitationService, CsatWhatsAppTemplate};
 use App\Services\Cxp\{CxpAccountProvisioner, CxpClaimNormalizer, CxpLaunchCodeStore, CxpTicketResolver};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -74,17 +74,6 @@ class CxpCsatLinkController
                 'workspace_not_found',
                 404,
             );
-        }
-
-        // Saklar CSAT: workspace yang dimatikan (atau dinonaktifkan server)
-        // tidak boleh menerbitkan tautan baru dari tombol TransCXP.
-        if (! CsatSettings::isActive($workspace)) {
-            Log::info('CXP CSAT link rejected', [
-                'reason' => 'csat_disabled',
-                'workspace' => $workspace->code,
-            ]);
-
-            return $this->error(CsatSettings::inactiveMessage($workspace), 'csat_disabled', 403);
         }
 
         // Tombol CSAT di TransCXP hanya mengirim `ticket.id` (ID internal),
@@ -203,6 +192,7 @@ class CxpCsatLinkController
                 $waTemplate,
                 $router,
             ),
+            'html' => $emailTemplate->htmlBodyFor($invitation),
             'customer_name' => (string) ($invitation->recipient_name ?: $invitation->client?->name ?: ''),
             'ticket_id' => (string) ($invitation->ticket_id ?: ''),
             'survey_url' => $invitation->surveyUrl(),

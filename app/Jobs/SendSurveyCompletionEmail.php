@@ -32,6 +32,12 @@ class SendSurveyCompletionEmail implements ShouldQueue
         $admin = $notification->user;
         $isCsat = ($response?->survey?->type ?? 'client') === 'csat';
 
+        // Notifikasi yang sudah terlanjur masuk antrean sebelum fitur ini dimatikan juga dilewati.
+        if ($isCsat && ! config('survey.csat_completion_notification')) {
+            $this->writeStatus(['pending', 'failed'], ['status' => 'skipped']);
+            return;
+        }
+
         // Recipients are re-checked at delivery time: roles, email, workspace membership,
         // or the configured address list may have changed since the response arrived.
         if ($isCsat) {

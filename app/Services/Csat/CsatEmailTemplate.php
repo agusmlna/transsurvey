@@ -94,6 +94,34 @@ TEXT;
         return $this->render($body, $invitation);
     }
 
+    /**
+     * Versi HTML dari teks wording: aman (di-escape), URL menjadi tautan, dan
+     * setiap baris baru menjadi <br> supaya jarak antarparagraf tidak hilang
+     * di email client yang mengabaikan baris baru pada HTML.
+     */
+    public function toHtml(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $escaped = e($text);
+        $linked = preg_replace_callback(
+            '/https?:\/\/[^\s<]+/i',
+            fn ($m) => '<a href="'.e($m[0]).'" style="color:#c8102e;word-break:break-all">'.e($m[0]).'</a>',
+            $escaped
+        );
+
+        return str_replace("\n", '', nl2br($linked ?? $escaped, false));
+    }
+
+    /**
+     * HTML siap pakai untuk kanal email (TransCXP/API).
+     */
+    public function htmlBodyFor(Invitation $invitation): string
+    {
+        return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.7">'
+            .$this->toHtml($this->plainBodyFor($invitation))
+            .'</div>';
+    }
+
     public function render(string $text, Invitation $invitation): string
     {
         $replacements = [];

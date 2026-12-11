@@ -17,13 +17,7 @@
         $customBody = isset($customBody) && is_string($customBody) && trim($customBody) !== '' ? $customBody : null;
         $customBodyHtml = null;
         if ($customBody !== null) {
-            $escaped = e($customBody);
-            $linked = preg_replace_callback(
-                '/https?:\/\/[^\s<]+/i',
-                fn ($m) => '<a href="'.e($m[0]).'" style="color:#c8102e;word-break:break-all">'.e($m[0]).'</a>',
-                $escaped
-            );
-            $customBodyHtml = nl2br($linked ?? $escaped);
+            $customBodyHtml = app(\App\Services\Csat\CsatEmailTemplate::class)->toHtml($customBody);
         }
 
         // Inggris tampil lebih dulu, lalu garis pemisah dan versi Indonesia.

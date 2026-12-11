@@ -452,6 +452,19 @@ class CsatTemplateTest extends TestCase
         $this->assertStringContainsString('{survey_url}', $service->defaultBody());
     }
 
+    public function test_csat_email_custom_wording_keeps_line_breaks_in_html(): void
+    {
+        $service = app(CsatEmailTemplate::class);
+        $body = "Dear {customer_name},\r\n\r\nTicket {ticket_id}\r\nSurvey link: {survey_url}";
+
+        $html = $service->toHtml($service->normaliseBody($body));
+
+        $this->assertStringContainsString('{customer_name},<br><br>Ticket', $html);
+        $this->assertStringContainsString('{ticket_id}<br>Survey link:', $html);
+        $this->assertStringContainsString('<a href=', $service->toHtml('Link: https://example.test/s/abc'));
+        $this->assertStringNotContainsString('<script', $service->toHtml('<script>alert(1)</script>'));
+    }
+
     public function test_csat_whatsapp_parameter_help_is_available_in_editor(): void
     {
         $template = $this->template();

@@ -38,6 +38,11 @@ class SurveyCompletionNotifier
 
         $isCsat = ($response->survey->type ?? 'client') === 'csat';
 
+        // Notifikasi respons CSAT dimatikan (hemat biaya). Survei client lama tidak terpengaruh.
+        if ($isCsat && ! config('survey.csat_completion_notification')) {
+            return;
+        }
+
         // Survei client lama tetap hanya memberi tahu admin data lama.
         if (! $isCsat && $response->workspace_id !== app(CurrentWorkspace::class)->legacyId()) {
             return;

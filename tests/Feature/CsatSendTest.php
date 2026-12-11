@@ -387,8 +387,25 @@ class CsatSendTest extends TestCase
         $this->assertSame(0, SurveyResponse::where('invitation_id', $invitation->id)->count());
     }
 
+    public function test_csat_completion_notification_is_off_by_default(): void
+    {
+        $template = $this->template();
+        $invitation = $this->invitationFor($template);
+        $question = $template->questions()->sole();
+
+        app(ResponseService::class)->save($invitation, [
+            'answers' => [$question->id => ['value' => '2']],
+        ]);
+
+        $this->assertSame(0, AdminSurveyNotification::count());
+        Queue::assertNotPushed(SendSurveyCompletionEmail::class);
+        Mail::assertNotSent(SurveyCompletedMail::class);
+    }
+
     public function test_csat_completion_notification_goes_to_workspace_operation_only(): void
     {
+        config(['survey.csat_completion_notification' => true]);
+
         $superadmin = $this->user('superadmin');
         $legacyAdmin = $this->user('admin');
 
