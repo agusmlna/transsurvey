@@ -60,6 +60,8 @@
                 @endif
                 @if ($disabled)
                     <span class="badge red">{{ __('Dinonaktifkan') }}</span>
+                @elseif (! $csatEnabled)
+                    <span class="badge red">{{ __('CSAT nonaktif') }}</span>
                 @endif
             </div>
         </div>
@@ -70,6 +72,35 @@
         @if ($emailOnly)
             <div class="notice csat-settings-notice" role="status">{{ __('Workspace ini hanya memakai email sesuai CXP_CSAT_EMAIL_ONLY_PROJECTS. Pilihan WhatsApp tidak tersedia.') }}</div>
         @endif
+
+        <section class="panel csat-settings-card" data-csat-enabled-card>
+            <div class="csat-card-head">
+                <div>
+                    <span class="csat-eyebrow">{{ __('Status CSAT') }}</span>
+                    <h3>{{ $disabled ? __('Dinonaktifkan oleh server') : ($csatEnabled ? __('CSAT aktif') : __('CSAT nonaktif')) }}</h3>
+                    <p>
+                        @if ($disabled)
+                            {{ __('Pengelola server menonaktifkan CSAT untuk workspace ini, jadi saklar tidak bisa diubah dari sini.') }}
+                        @elseif ($csatEnabled)
+                            {{ __('Pengiriman manual, tombol CSAT dari TransCXP, dan autosend berjalan sesuai pengaturan di bawah.') }}
+                        @else
+                            {{ __('Pengiriman baru dihentikan: autosend, tombol CSAT dari TransCXP, dan form Kirim CSAT. Tautan yang sudah terkirim tetap berlaku. Template dan pengaturan tetap bisa diubah. Saat diaktifkan lagi, tiket yang ditutup selama CSAT nonaktif tidak ikut dikirimi survei.') }}
+                        @endif
+                    </p>
+                </div>
+            </div>
+            <div class="csat-card-body">
+                <form method="post" action="{{ route('csat.settings.enabled') }}"
+                    @if ($csatEnabled && ! $disabled) data-confirm="{{ __('Pengiriman CSAT manual dan otomatis akan berhenti untuk workspace ini. Tautan yang sudah terkirim tetap berlaku.') }}" data-confirm-title="{{ __('Nonaktifkan CSAT?') }}" data-confirm-button="{{ __('Ya, nonaktifkan') }}" @endif>
+                    @csrf
+                    @method('put')
+                    <input type="hidden" name="enabled" value="{{ $csatEnabled ? '0' : '1' }}">
+                    <button class="btn {{ $csatEnabled ? '' : 'primary' }}" @disabled($disabled)>
+                        {{ $csatEnabled ? __('Nonaktifkan CSAT') : __('Aktifkan CSAT') }}
+                    </button>
+                </form>
+            </div>
+        </section>
 
         <form method="post" action="{{ route('csat.settings.update') }}" class="csat-settings-form csat-settings-page-form" data-csat-settings>
             @csrf

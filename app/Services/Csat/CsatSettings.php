@@ -19,7 +19,7 @@ class CsatSettings
     public const DEFAULT_STATUSES = ['Close'];
 
     /**
-     * @return array{expiry_unit: string, expiry_value: int|null, send_mode: string, autosend: bool, statuses: array<int, string>, channels: array<int, string>}
+     * @return array{enabled: bool, expiry_unit: string, expiry_value: int|null, send_mode: string, autosend: bool, statuses: array<int, string>, channels: array<int, string>}
      */
     public static function for(Workspace $workspace): array
     {
@@ -34,6 +34,7 @@ class CsatSettings
             : max(1, (int) ($csat['expiry_value'] ?? 7));
 
         return [
+            'enabled' => self::enabled($workspace),
             'expiry_unit' => $unit,
             'expiry_value' => $value,
             'send_mode' => in_array($csat['send_mode'] ?? null, self::SEND_MODES, true)
@@ -107,6 +108,51 @@ class CsatSettings
         $codes = array_map(static fn ($value): string => trim((string) $value), (array) config('cxp.csat.disabled_projects', []));
 
         return in_array(trim((string) $workspace->code), $codes, true);
+    }
+
+    /**
+     * Saklar CSAT per workspace (settings.csat.enabled). Default aktif supaya
+     * workspace yang dibuat sebelum saklar ini ada tidak mati sendiri.
+     */
+    public static function enabled(Workspace $workspace): bool
+    {
+        $csat = is_array($workspace->settings['csat'] ?? null) ? $workspace->settings['csat'] : [];
+
+        if (! array_key_exists('enabled', $csat)) {
+            return true;
+        }
+
+        return filter_var($csat['enabled'], FILTER_VALIDATE_BOOL);
+    }
+
+    /**
+     * CSAT boleh mengirim hanya kalau server tidak menonaktifkan project ini
+     * (CXP_CSAT_DISABLED_PROJECTS, selalu menang) dan saklar workspace aktif.
+     */
+    public static function isActive(Workspace $workspace): bool
+    {
+        return ! self::isDisabled($workspace) && self::enabled($workspace);
+    }
+
+    /**
+     * @return 'server'|'workspace'|null
+     */
+    public static function inactiveReason(Workspace $workspace): ?string
+    {
+        if (self::isDisabled($workspace)) {
+            return 'server';
+        }
+
+        return self::enabled($workspace) ? null : 'workspace';
+    }
+
+    public static function inactiveMessage(Workspace $workspace): string
+    {
+        return match (self::inactiveReason($workspace)) {
+            'server' => __('CSAT dinonaktifkan untuk workspace ini oleh pengelola server.'),
+            'workspace' => __('CSAT dimatikan untuk workspace ini. Aktifkan kembali di Pengaturan CSAT untuk mengirim survei.'),
+            default => '',
+        };
     }
 
     public static function autosend(Workspace $workspace): bool

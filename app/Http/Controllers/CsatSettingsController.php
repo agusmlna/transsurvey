@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Workspace;
+use App\Models\{CxpTicketSeen, Workspace};
 use App\Services\Csat\CsatSettings;
 use App\Services\CurrentWorkspace;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class CsatSettingsController
@@ -19,6 +20,7 @@ class CsatSettingsController
 
         return view('csat.settings', [
             'workspace' => $workspace,
+            'csatEnabled' => CsatSettings::enabled($workspace),
             'expiryUnit' => $settings['expiry_unit'],
             'expiryValue' => $settings['expiry_value'],
             'autosend' => $settings['autosend'],
@@ -94,6 +96,56 @@ class CsatSettingsController
         $workspace->save();
 
         return back()->with('success', __('Pengaturan CSAT disimpan.'));
+    }
+
+    /**
+     * Saklar CSAT untuk workspace yang sedang dipilih. Hanya memengaruhi
+     * workspace ini; mematikan seluruh server tetap lewat .env.
+     */
+    public function toggle(Request $request)
+    {
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        $workspace = $this->workspace();
+
+        if (CsatSettings::isDisabled($workspace)) {
+            throw ValidationException::withMessages([
+                'enabled' => __('CSAT dinonaktifkan oleh server untuk workspace ini dan tidak bisa diubah dari sini.'),
+            ]);
+        }
+
+        $enable = (bool) $data['enabled'];
+
+        if ($enable === CsatSettings::enabled($workspace)) {
+            return back();
+        }
+
+        $settings = $workspace->settings ?? [];
+        $current = is_array($settings['csat'] ?? null) ? $settings['csat'] : [];
+
+        $settings['csat'] = array_merge($current, [
+            'enabled' => $enable,
+            'enabled_changed_by' => $request->user()?->id,
+            'enabled_changed_at' => now()->toIso8601String(),
+        ]);
+
+        $workspace->settings = $settings;
+        $workspace->save();
+
+        if ($enable) {
+            // Tiket yang ditutup selama CSAT mati tidak boleh tiba-tiba
+            // dikirimi survei: hapus snapshot supaya run autosend berikutnya
+            // menjadi baseline baru (mencatat tanpa mengirim).
+            CxpTicketSeen::query()->where('project_code', $workspace->code)->delete();
+        }
+
+        Log::info('CSAT workspace '.($enable ? 'diaktifkan' : 'dinonaktifkan'), [
+            'workspace' => $workspace->code,
+            'user' => $request->user()?->id,
+        ]);
+
+        return back()->with('success', $enable
+            ? __('CSAT diaktifkan. Hanya tiket yang ditutup mulai sekarang yang akan dikirimi survei otomatis.')
+            : __('CSAT dinonaktifkan untuk workspace ini. Pengiriman baru dihentikan.'));
     }
 
     private function workspace(): Workspace

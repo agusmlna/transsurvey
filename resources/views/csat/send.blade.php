@@ -19,6 +19,13 @@
         $hasContext = $ticketId !== '';
     @endphp
 
+    @unless ($csatActive)
+        <div class="notice" role="status">
+            <strong>{{ __('CSAT dinonaktifkan') }}</strong>
+            <p>{{ $csatInactiveMessage }}</p>
+        </div>
+    @endunless
+
     @if (! $hasContext)
         <div class="notice" role="status">
             {{ __('Isi nomor tiket dan data customer di bawah untuk kirim manual. Bila dibuka dari tombol CSAT di TransCXP, data tiket akan terisi otomatis.') }}
@@ -98,7 +105,15 @@
             </div>
         </div>
 
-        @if ($templates->isEmpty())
+        @if (! $csatActive)
+            <div class="empty">
+                <strong>{{ __('Pengiriman CSAT dinonaktifkan.') }}</strong>
+                <p>{{ $csatInactiveMessage }}</p>
+                @if ($csatReason === 'workspace')
+                    <a class="btn primary" href="{{ route('csat.settings.edit') }}">{{ __('Buka Pengaturan CSAT') }}</a>
+                @endif
+            </div>
+        @elseif ($templates->isEmpty())
             <div class="empty">
                 <strong>{{ __('Belum ada template CSAT aktif.') }}</strong>
                 <p>{{ __('Buat dan aktifkan template terlebih dahulu sebelum mengirim CSAT.') }}</p>
