@@ -245,7 +245,7 @@
                         @php
                             $waDelivery = $item->whatsapp->sortByDesc('id')->first();
                             $emailDelivery = $item->deliveries->sortByDesc('id')->first();
-                            $isWa = $waDelivery !== null || $item->channel === 'whatsapp';
+                            $isWa = $item->csatChannel() === 'whatsapp';
                             $delivery = $isWa ? $waDelivery : $emailDelivery;
                             $status = $item->completed_at
                                 ? 'completed'

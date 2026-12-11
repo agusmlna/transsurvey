@@ -158,6 +158,14 @@ return [
         // membatasi 20 baris per halaman. Default 10 = 200 tiket terbaru.
         'resolve_max_pages' => max(1, (int) env('CXP_CSAT_RESOLVE_MAX_PAGES', 10)),
 
+        // Selang scheduler autosend, dalam menit. Nilai yang diterima:
+        // 1, 2, 5, 10, 15, 20, 30, 60. Selain itu dipakai 30.
+        'autosend_interval' => (int) env('CXP_CSAT_AUTOSEND_INTERVAL', 30),
+
+        // Selang scheduler pembaruan status WhatsApp (cxp:csat-wa-status),
+        // dalam menit. Nilai yang diterima sama dengan di atas; default 15.
+        'wa_status_interval' => (int) env('CXP_CSAT_WA_STATUS_INTERVAL', 15),
+
         /*
         | Routing kanal (Fase 6b). Nilai source dibandingkan tanpa peduli
         | huruf besar/kecil, spasi, garis bawah, atau tanda hubung:

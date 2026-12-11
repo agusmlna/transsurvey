@@ -198,7 +198,8 @@
         function position() {
             const rect = trigger.getBoundingClientRect(); const roomBelow = innerHeight - rect.bottom - 12;
             const height = Math.min(260, Math.max(roomBelow, rect.top - 12));
-            list.style.width = Math.min(rect.width, innerWidth - 16) + 'px'; list.style.left = Math.max(8, Math.min(rect.left, innerWidth - rect.width - 8)) + 'px';
+            const popupWidth = Math.min(Math.max(rect.width, 180), innerWidth - 16);
+            list.style.width = popupWidth + 'px'; list.style.left = Math.max(8, Math.min(rect.left, innerWidth - popupWidth - 8)) + 'px';
             list.style.maxHeight = Math.max(80, height) + 'px';
             if (roomBelow < Math.min(list.scrollHeight, 200) && rect.top > roomBelow) { list.style.top = 'auto'; list.style.bottom = (innerHeight - rect.top + 5) + 'px'; }
             else { list.style.bottom = 'auto'; list.style.top = (rect.bottom + 5) + 'px'; }

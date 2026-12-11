@@ -25,6 +25,10 @@ class Invitation extends Model {
   }
   public function csatChannel(): string {
     if ($this->whatsapp->isNotEmpty()) return 'whatsapp';
-    return 'email';
+    if ($this->deliveries->isNotEmpty()) return 'email';
+    // Tautan dari tombol TransCXP: TransSurvey tidak mengirim apa pun, jadi
+    // kanalnya mengikuti sumber tiket ("WhatsApp", "whatsapp", dst.).
+    $source = preg_replace('/[\s_\-]+/', '', strtolower(trim((string) $this->channel)));
+    return $source === 'whatsapp' ? 'whatsapp' : 'email';
   }
 }
