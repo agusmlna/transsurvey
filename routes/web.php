@@ -139,6 +139,8 @@ Route::middleware(['auth', 'workspace'])->group(function () {
             ->name('csat.settings.edit');
         Route::put('/csat/settings', [CsatSettingsController::class, 'update'])
             ->name('csat.settings.update');
+        Route::put('/csat/settings/enabled', [CsatSettingsController::class, 'toggle'])
+            ->name('csat.settings.enabled');
     });
 
     /*

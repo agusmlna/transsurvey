@@ -124,6 +124,7 @@ class SendCsatFromCxp extends Command
             'tanpa_nomor_wa' => 0,
             'tanpa_template' => 0,
             'autosend_off' => 0,
+            'csat_nonaktif' => 0,
             'project_gagal' => 0,
             'sudah_ada' => 0,
             'cocok_id_internal' => 0,
@@ -138,6 +139,14 @@ class SendCsatFromCxp extends Command
         ];
 
         foreach ($workspaces as $workspace) {
+            // Saklar CSAT per workspace: berlaku untuk run terjadwal maupun manual.
+            if (! CsatSettings::isActive($workspace)) {
+                $counts['csat_nonaktif']++;
+                $this->line('Workspace '.$workspace->code.' dilewati: CSAT dinonaktifkan.');
+
+                continue;
+            }
+
             if ($gateAutosend && ! CsatSettings::autosend($workspace)) {
                 $counts['autosend_off']++;
                 $this->line('Workspace '.$workspace->code.' dilewati: autosend belum diaktifkan.');
@@ -158,8 +167,10 @@ class SendCsatFromCxp extends Command
         }
 
         if ($targets === []) {
-            if ($counts['autosend_off'] > 0) {
-                $this->line('Tidak ada workspace dengan autosend aktif; tidak ada yang dikirim.');
+            if ($counts['autosend_off'] > 0 || $counts['csat_nonaktif'] > 0) {
+                $this->line($counts['csat_nonaktif'] > 0 && $counts['autosend_off'] === 0
+                    ? 'Semua workspace yang dipilih menonaktifkan CSAT; tidak ada yang dikirim.'
+                    : 'Tidak ada workspace dengan autosend aktif; tidak ada yang dikirim.');
 
                 return self::SUCCESS;
             }
@@ -247,6 +258,7 @@ class SendCsatFromCxp extends Command
                 ['Tanpa nomor WA', $counts['tanpa_nomor_wa']],
                 ['Workspace tanpa template aktif', $counts['tanpa_template']],
                 ['Workspace autosend OFF', $counts['autosend_off']],
+                ['Workspace CSAT nonaktif', $counts['csat_nonaktif']],
                 ['Project gagal diproses', $counts['project_gagal']],
                 ['Sudah pernah dibuatkan CSAT', $counts['sudah_ada']],
                 ['Cegah dobel lewat ID internal', $counts['cocok_id_internal']],

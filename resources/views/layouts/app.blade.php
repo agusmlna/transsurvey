@@ -39,9 +39,14 @@
                     ['csat.templates.index', 'survey', __('Template CSAT')],
                     ['csat.settings.edit', 'report', __('Pengaturan CSAT')],
                 ])
+                @php($csatNavWorkspace = \App\Models\Workspace::find($csatWorkspaceId))
+                @php($csatNavActive = $csatNavWorkspace === null || \App\Services\Csat\CsatSettings::isActive($csatNavWorkspace))
                 @foreach ($csatMenu as [$csatRoute, $csatIcon, $csatLabel])
                     <a class="nav-item nav-item-sub {{ request()->routeIs($csatRoute) ? 'active' : '' }}" href="{{ route($csatRoute) }}" @if(request()->routeIs($csatRoute)) aria-current="page" @endif>
                         <span class="nav-icon">@include('layouts.icon', ['name' => $csatIcon])</span>{{ $csatLabel }}
+                        @if ($csatRoute === 'csat.send.index' && ! $csatNavActive)
+                            <span class="badge gray" style="margin-left:auto">{{ __('Nonaktif') }}</span>
+                        @endif
                     </a>
                 @endforeach
             @endif

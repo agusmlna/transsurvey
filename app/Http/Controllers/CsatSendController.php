@@ -51,6 +51,9 @@ class CsatSendController
             'defaultId' => (int) $workspace->default_csat_survey_id,
             'expiryLabel' => CsatSettings::label($workspace),
             'channels' => $channels,
+            'csatActive' => CsatSettings::isActive($workspace),
+            'csatReason' => CsatSettings::inactiveReason($workspace),
+            'csatInactiveMessage' => CsatSettings::inactiveMessage($workspace),
             'defaultChannel' => in_array($contextChannel, $channels, true) ? $contextChannel : 'email',
             'emailOnly' => CsatSettings::isEmailOnly($workspace),
             'prefill' => [
@@ -70,6 +73,11 @@ class CsatSendController
     public function store(Request $request, CsatInvitationService $invitations, CsatManualSender $manualSender)
     {
         $workspace = $this->workspace();
+
+        if (! CsatSettings::isActive($workspace)) {
+            return back()->withErrors(['csat' => CsatSettings::inactiveMessage($workspace)]);
+        }
+
         $context = $this->context($request, $workspace);
         $agent = $this->agent($context);
 
