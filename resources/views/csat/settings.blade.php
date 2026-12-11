@@ -73,7 +73,7 @@
             <div class="notice csat-settings-notice" role="status">{{ __('Workspace ini hanya memakai email sesuai CXP_CSAT_EMAIL_ONLY_PROJECTS. Pilihan WhatsApp tidak tersedia.') }}</div>
         @endif
 
-        <section class="panel csat-settings-card" data-csat-enabled-card>
+        <section class="panel csat-settings-card csat-enable-card" data-csat-enabled-card>
             <div class="csat-card-head">
                 <div>
                     <span class="csat-eyebrow">{{ __('Status CSAT') }}</span>
@@ -88,15 +88,16 @@
                         @endif
                     </p>
                 </div>
-            </div>
-            <div class="csat-card-body">
-                <form method="post" action="{{ route('csat.settings.enabled') }}"
+                <form method="post" action="{{ route('csat.settings.enabled') }}" class="csat-switch-form"
                     @if ($csatEnabled && ! $disabled) data-confirm="{{ __('Pengiriman CSAT manual dan otomatis akan berhenti untuk workspace ini. Tautan yang sudah terkirim tetap berlaku.') }}" data-confirm-title="{{ __('Nonaktifkan CSAT?') }}" data-confirm-button="{{ __('Ya, nonaktifkan') }}" @endif>
                     @csrf
                     @method('put')
                     <input type="hidden" name="enabled" value="{{ $csatEnabled ? '0' : '1' }}">
-                    <button class="btn {{ $csatEnabled ? '' : 'primary' }}" @disabled($disabled)>
-                        {{ $csatEnabled ? __('Nonaktifkan CSAT') : __('Aktifkan CSAT') }}
+                    <button type="submit" class="csat-switch {{ $csatEnabled ? 'is-on' : '' }}" role="switch"
+                        aria-checked="{{ $csatEnabled ? 'true' : 'false' }}"
+                        aria-label="{{ $csatEnabled ? __('Nonaktifkan CSAT') : __('Aktifkan CSAT') }}" @disabled($disabled)>
+                        <span class="csat-switch-track" aria-hidden="true"><span class="csat-switch-thumb"></span></span>
+                        <span class="csat-switch-label">{{ $csatEnabled ? __('Aktif') : __('Nonaktif') }}</span>
                     </button>
                 </form>
             </div>
