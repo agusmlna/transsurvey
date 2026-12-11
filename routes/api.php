@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CxpLaunchSessionController;
 use App\Http\Controllers\CxpCsatLinkController;
+use App\Http\Controllers\CxpCsatConfigController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -25,3 +26,14 @@ Route::post('/cxp/launch-sessions', CxpLaunchSessionController::class)
 Route::post('/cxp/csat-links', CxpCsatLinkController::class)
     ->middleware('throttle:cxp-csat-link-api')
     ->name('cxp.csat-links.store');
+
+/*
+|--------------------------------------------------------------------------
+| TransCXP CSAT config (read-only)
+|--------------------------------------------------------------------------
+| Server-to-server: TransCXP membaca konfigurasi CSAT per project agar tahu
+| mode manual/otomatis boleh dipakai.
+*/
+Route::get('/cxp/csat-config', CxpCsatConfigController::class)
+    ->middleware('throttle:cxp-csat-link-api')
+    ->name('cxp.csat-config.show');
