@@ -12,7 +12,7 @@
     $statusBadges = ['completed' => 'green', 'pending' => 'amber', 'draft' => 'gray'];
 @endphp
 
-@if ($interactive)
+@if ($interactive && ! ($hideStatusFilter ?? false))
     <form method="get" class="csat-status-filter" action="{{ url()->current() }}" data-csat-status-filter>
         <label>
             {{ __('Status CSAT') }}

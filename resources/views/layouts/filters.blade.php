@@ -56,6 +56,17 @@
             </select>
         </label>
 
+        @if (($tab ?? null) === 'csat')
+            <label>
+                {{ __('Status CSAT') }}
+                <select name="csat_status">
+                    @foreach (['all' => __('Semua status'), 'completed' => __('Sudah diisi'), 'pending' => __('Belum diisi'), 'draft' => __('Belum dikirim')] as $value => $statusLabel)
+                        <option value="{{ $value }}" @selected(($csatStatus ?? 'all') === $value)>{{ $statusLabel }}</option>
+                    @endforeach
+                </select>
+            </label>
+        @endif
+
         <label>
             {{ __('Dari tanggal') }}
             <input
@@ -136,7 +147,7 @@
             {{ __('Terapkan filter') }}
         </button>
 
-        <a class="text-button" href="{{ url()->current() }}">
+        <a class="text-button" href="{{ url()->current() }}@isset($tab)?type={{ $tab }}@endisset">
             Reset
         </a>
     </div>
