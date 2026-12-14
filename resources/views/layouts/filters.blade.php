@@ -1,4 +1,5 @@
 <form method="get" class="ts-filters no-print">
+    @isset($tab)<input type="hidden" name="type" value="{{ $tab }}">@endisset
     <div class="ts-filter-main">
         @php
             // One option per client name; each client row is one PIC of that client.

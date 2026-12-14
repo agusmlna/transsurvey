@@ -1,6 +1,9 @@
 @php
     $rows = $csatInvitations ?? $invitations ?? collect();
     $interactive = (bool) ($interactiveTables ?? false);
+    // Mode gabungan (halaman Respons): tambah skor dan aksi dari respons yang terkait dengan undangan.
+    $withScore = (bool) ($withScore ?? false);
+    $colCount = ($interactive ? 9 : 8) + ($withScore ? 3 : 0);
     $statusLabels = [
         'completed' => __('Sudah diisi'),
         'pending' => __('Belum diisi'),
@@ -46,11 +49,19 @@
                 <th>{{ __('Template') }}</th>
                 <th>{{ __('Kanal') }}</th>
                 <th>{{ __('Status CSAT') }}</th>
+                @if ($withScore)
+                    <th>{{ __('Skor') }}</th>
+                    <th data-dt-order="disable">{{ __('Skor per kategori') }}</th>
+                @endif
                 @if ($interactive)
                     <th>{{ __('Tautan') }}</th>
                 @endif
                 <th>{{ __('Waktu kirim') }}</th>
                 <th>{{ __('Waktu isi') }}</th>
+                @if ($withScore)
+                    <th data-dt-order="disable">{{ __('Tindakan') }}</th>
+                    <th data-dt-order="disable">Detail</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -72,15 +83,36 @@
                     <td>{{ $invitation->survey?->title ?: '—' }}</td>
                     <td>{{ $invitation->csatChannel() === 'whatsapp' ? __('WhatsApp') : __('Email') }}</td>
                     <td><span class="badge {{ $statusBadges[$status] ?? 'gray' }}">{{ $statusLabels[$status] ?? $status }}</span></td>
+                    @if ($withScore)
+                        @php($resp = $invitation->response)
+                        <td data-order="{{ $resp?->score ?? -1 }}">
+                            @if ($resp && $resp->score !== null)
+                                <span class="badge {{ $resp->score < 3.5 ? 'amber' : 'green' }}">{{ number_format($resp->score, 2) }} / 5</span>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td>
+                            @forelse (($resp?->category_scores ?? []) as $cat => $val)
+                                <span class="badge {{ $val < 3.5 ? 'amber' : 'green' }} ts-cat-badge">{{ $cat }}: {{ number_format($val, 2) }}</span>
+                            @empty
+                                —
+                            @endforelse
+                        </td>
+                    @endif
                     @if ($interactive)
                         <td><button class="text-button" type="button" data-copy="{{ $invitation->surveyUrl() }}">{{ __('Salin tautan') }}</button></td>
                     @endif
                     <td class="ts-nowrap">{{ $invitation->sent_at?->format('d M Y H:i') ?? '—' }}</td>
                     <td class="ts-nowrap">{{ $invitation->completed_at?->format('d M Y H:i') ?? '—' }}</td>
+                    @if ($withScore)
+                        <td>@if ($resp) @include('responses.low-rating', ['r' => $resp]) @else — @endif</td>
+                        <td>@if ($resp)<a class="icon-link" aria-label="{{ __('Detail respons') }}" href="{{ route('responses.show', $resp) }}">↗</a>@else — @endif</td>
+                    @endif
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ $interactive ? 9 : 8 }}" class="rs-empty">{{ __('Belum ada undangan CSAT pada filter ini.') }}</td>
+                    <td colspan="{{ $colCount }}" class="rs-empty">{{ __('Belum ada undangan CSAT pada filter ini.') }}</td>
                 </tr>
             @endforelse
         </tbody>
@@ -89,4 +121,8 @@
 
 @if ($interactive && $rows instanceof \Illuminate\Pagination\LengthAwarePaginator)
     <div data-table-fallback="csat-status-table">{{ $rows->links() }}</div>
+@endif
+
+@if ($withScore)
+    @include('responses.modal-script')
 @endif

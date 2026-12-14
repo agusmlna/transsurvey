@@ -16,12 +16,23 @@ class ResponseController
         $reports->validateFilters($r);
         if ($r->boolean('_table')) return $tables->respond($r, $reports->responses($r)->latest('submitted_at'), 'responses');
 
+        // Dua tab: CSAT (undangan + hasilnya digabung) dan survei client lama.
+        // Tanpa parameter type: buka tab CSAT bila workspace sudah punya template CSAT, selain itu survei client.
+        $tab = in_array($r->input('type'), ['csat', 'client'], true)
+            ? (string) $r->input('type')
+            : (Survey::where('type', 'csat')->exists() ? 'csat' : 'client');
+
         return view('responses.index', [
-            'responses' => $reports->responses($r)->latest('submitted_at')->paginate(20)->withQueryString(),
-            'csatInvitations' => $reports->csatInvitations($r)->latest()->paginate(20, ['*'], 'csat_page')->withQueryString(),
+            'tab' => $tab,
+            'responses' => $tab === 'client'
+                ? $reports->responses($r)->latest('submitted_at')->paginate(20)->withQueryString()
+                : null,
+            'csatInvitations' => $tab === 'csat'
+                ? $reports->csatInvitations($r)->latest()->paginate(20, ['*'], 'csat_page')->withQueryString()
+                : null,
             'csatStatus' => (string) $r->input('csat_status', 'all'),
             'clients' => Client::orderBy('name')->get(),
-            'surveys' => Survey::where('type', 'client')->latest()->get(),
+            'surveys' => Survey::where('type', $tab)->latest()->get(),
         ]);
     }
     public function show(Request $request, SurveyResponse $response)
