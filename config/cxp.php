@@ -68,6 +68,7 @@ return [
         'csat.templates.index' => [],
         'csat.settings.edit' => [],
         'responses.index' => [],
+        'reports.index' => [],
         'responses.show' => ['response'],
     ],
 

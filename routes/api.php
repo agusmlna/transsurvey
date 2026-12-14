@@ -3,6 +3,7 @@
 use App\Http\Controllers\CxpLaunchSessionController;
 use App\Http\Controllers\CxpCsatLinkController;
 use App\Http\Controllers\CxpCsatConfigController;
+use App\Http\Controllers\CxpDashboardLinkController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -37,3 +38,14 @@ Route::post('/cxp/csat-links', CxpCsatLinkController::class)
 Route::get('/cxp/csat-config', CxpCsatConfigController::class)
     ->middleware('throttle:cxp-csat-link-api')
     ->name('cxp.csat-config.show');
+
+/*
+|--------------------------------------------------------------------------
+| TransCXP dashboard link API
+|--------------------------------------------------------------------------
+| Server-to-server: TransCXP meminta tautan SSO ke dashboard TransSurvey untuk
+| satu project (id_project). Browser dibuka ke URL yang dibalas.
+*/
+Route::post('/cxp/dashboard-links', CxpDashboardLinkController::class)
+    ->middleware('throttle:cxp-launch-api')
+    ->name('cxp.dashboard-links.store');
