@@ -33,6 +33,7 @@ class CxpLaunchController
 
         try {
             $requireTicketEmail = true;
+            $storedRedirect = null;
 
             // Alur tanpa JWT: kode sekali pakai dari POST /api/cxp/launch-sessions.
             if (is_string($code) && trim($code) !== '') {
@@ -48,6 +49,7 @@ class CxpLaunchController
                 // Tautan hasil CSAT juga berlaku untuk tiket tanpa email
                 // (mis. tiket WhatsApp), sama seperti saat tautan dibuat.
                 $requireTicketEmail = $stored['require_ticket_email'];
+                $storedRedirect = $stored['redirect'];
             } else {
                 if (! is_string($token) || trim($token) === '' || strlen($token) > 8192) {
                     throw CxpSsoException::invalid('missing_token', __('Token SSO tidak ditemukan.'));
@@ -69,7 +71,7 @@ class CxpLaunchController
             $request->session()->put(CurrentWorkspace::SESSION_KEY, $result->workspace->id);
             CxpLaunchContext::put($request->session(), $result);
 
-            [$redirect, $parameters] = $this->redirectTarget($request, $result);
+            [$redirect, $parameters] = $this->redirectTarget($request, $result, $storedRedirect);
 
             return redirect()
                 ->route($redirect, $parameters)
@@ -102,10 +104,17 @@ class CxpLaunchController
      *
      * @return array{0: string, 1: array<string, string>}
      */
-    private function redirectTarget(Request $request, $result): array
+    private function redirectTarget(Request $request, $result, ?string $storedRedirect = null): array
     {
-        $requested = trim((string) $request->query('redirect', ''));
         $allowlist = (array) config('cxp.sso_redirect_allowlist', []);
+
+        // Tujuan yang dikunci server saat kode terbit (mis. API dashboard-links) lebih utama
+        // daripada ?redirect= di URL, dan tetap harus lolos allowlist.
+        if ($storedRedirect !== null && array_key_exists($storedRedirect, $allowlist) && Route::has($storedRedirect)) {
+            return [$storedRedirect, []];
+        }
+
+        $requested = trim((string) $request->query('redirect', ''));
 
         if ($requested !== '' && array_key_exists($requested, $allowlist) && Route::has($requested)) {
             $parameters = [];
