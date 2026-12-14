@@ -192,6 +192,9 @@
         // Keep popup owned by wrapper so removing a question also removes its popup.
         wrap.append(list); trigger.setAttribute('aria-controls', list.id);
         select.classList.add('ts-native-select'); select.tabIndex = -1; select.setAttribute('aria-hidden', 'true');
+        // Select di dalam <label>: tanpa ini klik pada daftar custom diteruskan ke <select> asli yang
+        // tersembunyi, sehingga daftar bawaan browser ikut terbuka (tampil dua kali).
+        wrap.addEventListener('click', e => e.preventDefault());
         let focused = -1, options = [];
         function sync() { caption.textContent = select.selectedOptions[0]?.textContent || window.TransSurveyI18n.t("Pilih opsi"); trigger.disabled = select.disabled; }
         function close() { list.hidden = true; trigger.setAttribute('aria-expanded', 'false'); trigger.removeAttribute('aria-activedescendant'); if (activeSelect === controller) activeSelect = null; }

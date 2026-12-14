@@ -340,6 +340,12 @@ class CsatWorkspaceUiTest extends TestCase
             ->assertSee('Skor per kategori')
             ->assertDontSee('Semua respons');
 
+        // Filter status CSAT ada di blok filter utama (satu tombol Terapkan), bukan form terpisah.
+        $html = $this->get(route('responses.index', ['type' => 'csat', 'csat_status' => 'completed']))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'name="csat_status"'));
+        $this->assertStringNotContainsString('data-csat-status-filter', $html);
+        $this->assertStringContainsString('<option value="completed" selected', $html);
+
         $this->get(route('responses.index', ['type' => 'client']))
             ->assertOk()
             ->assertSee('Semua respons')

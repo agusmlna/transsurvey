@@ -30,6 +30,7 @@
                 'csatStatus' => $csatStatus,
                 'interactiveTables' => true,
                 'withScore' => true,
+                'hideStatusFilter' => true,
             ])
         </section>
     @endif
