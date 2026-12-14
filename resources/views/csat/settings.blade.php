@@ -88,16 +88,16 @@
                         @endif
                     </p>
                 </div>
-                <form method="post" action="{{ route('csat.settings.enabled') }}" class="csat-switch-form"
+                <form method="post" action="{{ route('csat.settings.enabled') }}" class="csat-toggle-form"
                     @if ($csatEnabled && ! $disabled) data-confirm="{{ __('Pengiriman CSAT manual dan otomatis akan berhenti untuk workspace ini. Tautan yang sudah terkirim tetap berlaku.') }}" data-confirm-title="{{ __('Nonaktifkan CSAT?') }}" data-confirm-button="{{ __('Ya, nonaktifkan') }}" @endif>
                     @csrf
                     @method('put')
                     <input type="hidden" name="enabled" value="{{ $csatEnabled ? '0' : '1' }}">
-                    <button type="submit" class="csat-switch {{ $csatEnabled ? 'is-on' : '' }}" role="switch"
+                    <button type="submit" class="csat-toggle {{ $csatEnabled ? 'is-on' : '' }}" role="switch"
                         aria-checked="{{ $csatEnabled ? 'true' : 'false' }}"
                         aria-label="{{ $csatEnabled ? __('Nonaktifkan CSAT') : __('Aktifkan CSAT') }}" @disabled($disabled)>
-                        <span class="csat-switch-track" aria-hidden="true"><span class="csat-switch-thumb"></span></span>
-                        <span class="csat-switch-label">{{ $csatEnabled ? __('Aktif') : __('Nonaktif') }}</span>
+                        <span class="csat-toggle-track" aria-hidden="true"><span class="csat-toggle-thumb"></span></span>
+                        <span class="csat-toggle-label">{{ $csatEnabled ? __('Aktif') : __('Nonaktif') }}</span>
                     </button>
                 </form>
             </div>

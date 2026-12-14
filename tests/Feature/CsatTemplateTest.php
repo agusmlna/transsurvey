@@ -219,9 +219,11 @@ class CsatTemplateTest extends TestCase
         $this->actingAs($superadmin)
             ->withSession([CurrentWorkspace::SESSION_KEY => $this->workspace->id]);
 
-        foreach (['surveys.index', 'dashboard', 'reports.index', 'responses.index'] as $route) {
+        foreach (['surveys.index', 'dashboard', 'reports.index'] as $route) {
             $this->get(route($route))->assertOk()->assertDontSee('Rahasia CSAT');
         }
+        // Tab survei client tidak memuat template CSAT.
+        $this->get(route('responses.index', ['type' => 'client']))->assertOk()->assertDontSee('Rahasia CSAT');
     }
 
     public function test_operation_can_open_the_template_editor_and_settings_pages(): void

@@ -22,6 +22,8 @@ class ReportService
         if ($r->filled('from')) $q->where('submitted_at', '>=', $r->date('from')->startOfDay());
         if ($r->filled('to')) $q->where('submitted_at', '<=', $r->date('to')->endOfDay());
         if (in_array($r->input('source'), ['real', 'demo'])) $q->whereHas('invitation', fn($i) => $i->where('is_demo', $r->input('source') === 'demo'));
+        // Tab "Survei client" di halaman Respons; tanpa parameter ini hasilnya tidak berubah.
+        if ($r->input('type') === 'client') $q->whereHas('survey', fn($s) => $s->where('type', 'client'));
         return $q;
     }
     /**
@@ -31,7 +33,7 @@ class ReportService
     public function csatInvitations(Request $r)
     {
         $q = Invitation::query()->with([
-            'client', 'survey', 'response', 'deliveries', 'whatsapp',
+            'client', 'survey', 'response.answers', 'response.client', 'response.survey', 'response.invitation', 'deliveries', 'whatsapp',
         ])->whereHas('survey', fn ($s) => $s->where('type', 'csat'));
         $this->applyClientFilters($q, $r);
         if ($r->filled('survey_id')) $q->where('survey_id', $r->integer('survey_id'));

@@ -213,9 +213,10 @@ class CsatAgentPersistTest extends TestCase
         $invitation = $this->invitation();
         $response = $this->completedResponse($invitation);
 
-        // Daftar respons memuat agent di tabel respons dan di tabel status CSAT.
+        // Tab CSAT menggabungkan status pengisian dan hasil, jadi agent tampil sekali per undangan.
         $html = $this->asOperation()->get(route('responses.index'))->assertOk()->getContent();
-        $this->assertSame(2, substr_count($html, 'Rina'));
+        $this->assertSame(1, substr_count($html, 'Rina'));
+        $this->assertStringContainsString('Lihat rating rendah', $html);
 
         // Laporan memuat agent pada tabel status CSAT.
         $this->asOperation()->get(route('reports.index'))

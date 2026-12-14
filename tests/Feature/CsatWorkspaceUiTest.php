@@ -329,6 +329,24 @@ class CsatWorkspaceUiTest extends TestCase
             ->assertDontSee('CSAT-DONE');
     }
 
+    public function test_responses_page_merges_csat_into_one_table_with_tabs(): void
+    {
+        $this->acting();
+
+        $this->get(route('responses.index', ['type' => 'csat']))
+            ->assertOk()
+            ->assertSee('Status pengisian CSAT')
+            ->assertSee('Survei client')
+            ->assertSee('Skor per kategori')
+            ->assertDontSee('Semua respons');
+
+        $this->get(route('responses.index', ['type' => 'client']))
+            ->assertOk()
+            ->assertSee('Semua respons')
+            ->assertSee('data-server-table', false)
+            ->assertDontSee('Status pengisian CSAT');
+    }
+
     private function client(): \App\Models\Client
     {
         $client = new \App\Models\Client([
