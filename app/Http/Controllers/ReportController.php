@@ -42,7 +42,7 @@ class ReportController
                             $a->comment,
                             $invitation?->ticket_id,
                             $invitation?->csatStatus(),
-                            $invitation?->csatChannel() === 'whatsapp' ? __('WhatsApp') : __('Email'),
+                            $invitation?->csatChannelLabel(),
                             $invitation?->surveyUrl(),
                         ];
                         $cells = array_map(function ($v) {

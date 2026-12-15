@@ -157,7 +157,7 @@ class ReportExcelExporter
                 'C' => $invitation->recipient_name ?: $invitation->client?->contact,
                 'D' => trim((string) ($invitation->agent_name ?: ($invitation->agent_email ?: ($invitation->agent_id ?: '')))),
                 'E' => $invitation->client?->project, 'F' => $invitation->survey?->title,
-                'G' => $invitation->csatChannel() === 'whatsapp' ? __('WhatsApp') : __('Email'),
+                'G' => $invitation->csatChannelLabel(),
                 'H' => $statusLabels[$status] ?? $status, 'I' => $invitation->surveyUrl(),
                 'J' => $invitation->sent_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
                 'K' => $invitation->completed_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i'),

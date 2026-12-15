@@ -225,6 +225,7 @@ class CxpCsatLinkController
             'result_url' => null,
             'expires_at' => $invitation->expires_at?->toIso8601String(),
             'created' => $result['created'],
+            'channel' => $invitation->csatChannel(),
             'message' => $message,
         ], $result['created'] ? 201 : 200)->header('Cache-Control', 'no-store');
     }

@@ -201,6 +201,7 @@ lalu mengarahkan ke `/responses/42`. Kode kedaluwarsa sesuai
 | `expires_in` | Umur `result_url` dalam detik. Hanya ada kalau `completed`. |
 | `expires_at` | Masa berlaku tautan form. `null` = tanpa batas (pengaturan workspace). |
 | `created` | `true` kalau undangan baru dibuat, `false` kalau dipakai ulang. |
+| `channel` | Kanal yang dicatat TransSurvey: `whatsapp`, `email`, atau `easychat`. Hanya informasi; tidak perlu dikirim balik. |
 | `message` | Ada saat `available`. Berisi wording CSAT yang sudah dirender dari template CSAT default workspace: `type` (`chat`), `subject`, `text` (plain text, siap dipakai di chat TransCXP), `customer_name`, `ticket_id`, `survey_url`. |
 
 Wording `message.text` mengikuti source tiket, sama seperti autosend:
@@ -210,6 +211,12 @@ Wording `message.text` mengikuti source tiket, sama seperti autosend:
   `{{1}}` atau `{{nama}}` sudah diisi.
 - Source lain (`Email`, `Instagram`, `Facebook`, `chat`, dan sebagainya) →
   memakai wording template email, karena pengirimannya lewat email.
+- Source **EasyChat / Livechat** (`ticket.channel` = `Livechat` atau `EasyChat`,
+  huruf besar/kecil tidak berpengaruh) → dicatat sebagai kanal **EasyChat**,
+  `message.text` memakai wording template email (teks biasa, siap ditempel di
+  jendela chat). Customer tanpa email tetap mendapat tautan; TransCXP yang
+  mengirimkannya ke chat. Pada autosend, tiket EasyChat hanya dikirim lewat
+  email bila ada, selain itu dilewati.
 - Kalau template WhatsApp belum punya wording yang bisa dirender, pesan
   kembali memakai wording email supaya `message.text` tetap terisi.
 

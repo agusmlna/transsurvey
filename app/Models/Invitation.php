@@ -25,10 +25,19 @@ class Invitation extends Model {
   }
   public function csatChannel(): string {
     if ($this->whatsapp->isNotEmpty()) return 'whatsapp';
+    // EasyChat (livechat) dikenali dari source tiket, apa pun cara tautannya sampai ke customer.
+    if (\App\Services\Csat\CsatChannelRouter::isEasyChatSource($this->channel)) return 'easychat';
     if ($this->deliveries->isNotEmpty()) return 'email';
     // Tautan dari tombol TransCXP: TransSurvey tidak mengirim apa pun, jadi
     // kanalnya mengikuti sumber tiket ("WhatsApp", "whatsapp", dst.).
     $source = preg_replace('/[\s_\-]+/', '', strtolower(trim((string) $this->channel)));
     return $source === 'whatsapp' ? 'whatsapp' : 'email';
+  }
+  public function csatChannelLabel(): string {
+    return match ($this->csatChannel()) {
+      'whatsapp' => __('WhatsApp'),
+      'easychat' => 'EasyChat',
+      default => __('Email'),
+    };
   }
 }

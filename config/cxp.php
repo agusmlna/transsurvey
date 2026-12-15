@@ -178,12 +178,17 @@ return [
         | - email_sources         : selalu email; tanpa email dilewati.
         | - email_fallback_sources: email bila ada, kalau tidak lewati
         |                           (WhatsApp tidak dipakai).
+        | - easychat_sources      : kanal EasyChat (livechat); perilaku kirim sama dengan
+        |                           email_fallback_sources, tampil sebagai "EasyChat".
         | - skip_sources          : tidak dikirim sama sekali.
         | - default_channel       : untuk source yang tidak dikenal.
         */
         'wa_sources' => $csv((string) env('CXP_CSAT_WA_SOURCES', 'WhatsApp')),
         'email_sources' => $csv((string) env('CXP_CSAT_EMAIL_SOURCES', 'Email')),
         'email_fallback_sources' => $csv((string) env('CXP_CSAT_EMAIL_FALLBACK_SOURCES', 'Instagram,Facebook,Google_business,Twitter,Livechat,TikTok')),
+        // Source yang dicatat sebagai kanal "EasyChat" (nama baru livechat TransCXP). Tetap
+        // dikirim sebagai email bila ada (seperti email_fallback_sources), tanpa email dilewati.
+        'easychat_sources' => $csv((string) env('CXP_CSAT_EASYCHAT_SOURCES', 'Livechat,EasyChat')),
         'skip_sources' => $csv((string) env('CXP_CSAT_SKIP_SOURCES', 'Call,Outbound Call,WAG,Whatsapp Call,Whatsapp Call Outbound')),
         'default_channel' => in_array(strtolower(trim((string) env('CXP_CSAT_DEFAULT_CHANNEL', 'email'))), ['email', 'whatsapp'], true)
             ? strtolower(trim((string) env('CXP_CSAT_DEFAULT_CHANNEL', 'email')))
