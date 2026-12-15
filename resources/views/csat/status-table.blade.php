@@ -81,7 +81,7 @@
                         @endif
                     </td>
                     <td>{{ $invitation->survey?->title ?: '—' }}</td>
-                    <td>{{ $invitation->csatChannel() === 'whatsapp' ? __('WhatsApp') : __('Email') }}</td>
+                    <td>{{ $invitation->csatChannelLabel() }}</td>
                     <td><span class="badge {{ $statusBadges[$status] ?? 'gray' }}">{{ $statusLabels[$status] ?? $status }}</span></td>
                     @if ($withScore)
                         @php($resp = $invitation->response)

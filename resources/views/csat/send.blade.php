@@ -282,7 +282,7 @@
                                 {{ $agentName !== '' ? $agentName : '—' }}
                             </td>
                             <td>{{ $item->survey?->title }}</td>
-                            <td>{{ $isWa ? __('WhatsApp') : __('Email') }}</td>
+                            <td>{{ $item->csatChannelLabel() }}</td>
                             <td>
                                 <span class="badge {{ $badges[$status] ?? 'gray' }}">{{ $labels[$status] ?? $status }}</span>
                                 @if ($delivery?->last_error)

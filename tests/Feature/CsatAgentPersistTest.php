@@ -237,6 +237,19 @@ class CsatAgentPersistTest extends TestCase
             ->assertSee('A-42');
     }
 
+    public function test_easychat_channel_is_labelled_in_status_table_send_history_and_report(): void
+    {
+        $invitation = $this->invitation(['channel' => 'Livechat']);
+        $this->completedResponse($invitation);
+
+        $this->assertSame('easychat', $invitation->fresh()->csatChannel());
+        $this->assertSame('EasyChat', $invitation->fresh()->csatChannelLabel());
+
+        $this->asOperation()->get(route('responses.index'))->assertOk()->assertSee('EasyChat');
+        $this->asOperation()->get(route('csat.send.index'))->assertOk()->assertSee('EasyChat');
+        $this->asOperation()->get(route('reports.index'))->assertOk()->assertSee('EasyChat');
+    }
+
     public function test_response_table_can_search_and_sort_by_agent(): void
     {
         $invitation = $this->invitation();

@@ -34,7 +34,11 @@ class CsatChannelRouter
     {
         $this->waSources = self::normalizeList((array) config('cxp.csat.wa_sources', ['WhatsApp']));
         $this->emailSources = self::normalizeList((array) config('cxp.csat.email_sources', ['Email']));
-        $this->emailFallbackSources = self::normalizeList((array) config('cxp.csat.email_fallback_sources', []));
+        // EasyChat (livechat) selalu berperilaku seperti email_fallback: email bila ada, kalau tidak dilewati.
+        $this->emailFallbackSources = self::normalizeList(array_merge(
+            (array) config('cxp.csat.email_fallback_sources', []),
+            (array) config('cxp.csat.easychat_sources', []),
+        ));
         $this->skipSources = self::normalizeList((array) config('cxp.csat.skip_sources', []));
         $this->emailOnlyProjects = self::normalizeCodes((array) config('cxp.csat.email_only_projects', []));
         $this->defaultChannel = (string) config('cxp.csat.default_channel', 'email') === self::CHANNEL_WHATSAPP
@@ -118,6 +122,16 @@ class CsatChannelRouter
     public function isWhatsAppSource(?string $source): bool
     {
         return in_array(self::normalizeSource($source), $this->waSources, true);
+    }
+
+    /**
+     * Apakah source tiket termasuk kanal EasyChat (livechat) menurut konfigurasi.
+     */
+    public static function isEasyChatSource(?string $source): bool
+    {
+        $key = self::normalizeSource($source);
+
+        return $key !== '' && in_array($key, self::normalizeList((array) config('cxp.csat.easychat_sources', [])), true);
     }
 
     public function hasAccount(Workspace|string|int $workspace): bool
