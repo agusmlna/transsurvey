@@ -172,6 +172,7 @@ class CsatAgentPersistTest extends TestCase
     public function test_csat_link_api_persists_and_updates_agent(): void
     {
         $headers = ['Authorization' => 'Bearer test-link-key'];
+        \Illuminate\Support\Facades\Log::spy();
 
         $this->postJson('/api/cxp/csat-links', $this->payload([
             'id' => 'A-42', 'name' => 'Rina', 'email' => 'RINA@Example.test',
@@ -181,6 +182,13 @@ class CsatAgentPersistTest extends TestCase
         $this->assertSame('A-42', $invitation->agent_id);
         $this->assertSame('Rina', $invitation->agent_name);
         $this->assertSame('rina@example.test', $invitation->agent_email);
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('info')
+            ->with('CXP CSAT agent claim diagnostics', [
+                'agent_object_present' => true,
+                'agent_id_present' => true,
+                'agent_name_present' => true,
+                'agent_email_present' => true,
+            ])->once();
 
         $this->postJson('/api/cxp/csat-links', $this->payload([
             'id' => 'B-7', 'name' => 'Budi', 'email' => 'budi@example.test',
