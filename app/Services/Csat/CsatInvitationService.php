@@ -171,6 +171,7 @@ class CsatInvitationService
 
             $token = Str::random(64);
             $invitation = Invitation::create([
+                'sent_at' => now(),
                 'survey_id' => $template->id,
                 'client_id' => $client->id,
                 'ticket_id' => $ticketId,
@@ -198,6 +199,9 @@ class CsatInvitationService
                 'recipient_name' => $customerName,
                 'recipient_email' => $customerEmail !== '' ? $customerEmail : null,
             ]);
+            // Backfill link-issuance time for existing manual links that predate
+            // this behavior; preserve any real delivery timestamp already stored.
+            $invitation->sent_at ??= now();
 
             // Tautan kedaluwarsa tidak boleh dipakai lagi. Token baru juga
             // membatalkan tautan lama, jadi hanya tautan terbaru yang berlaku.
