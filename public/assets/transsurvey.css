@@ -1005,24 +1005,21 @@ tbody tr:hover {
   line-height: 1.25;
   letter-spacing: -1px;
 }
-/* Logo TransSurvey di panel merah: bagian merah logo butuh latar putih agar terbaca. */
+/* Logo TransSurvey di panel merah memakai varian terang (logo-transsurvey-light.png)
+   karena bagian merah logo asli tidak terbaca di atas latar merah. */
 .login-brand > .ts-login-message {
   margin-block: auto;
 }
 .login-brand h1.ts-login-wordmark {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
   justify-content: center;
-  padding: 14px 22px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 10px 28px rgba(80, 0, 14, 0.22);
 }
 .ts-login-wordmark img {
   display: block;
-  width: 250px;
+  width: 340px;
   max-width: 100%;
   height: auto;
+  filter: drop-shadow(0 3px 8px rgba(60, 0, 10, 0.25));
 }
 .login-brand p.ts-login-caption {
   color: #ffe3e9;
@@ -1637,12 +1634,8 @@ tbody tr:hover {
   .login-brand h1 {
     font-size: 25px;
   }
-  .login-brand h1.ts-login-wordmark {
-    padding: 8px 12px;
-    border-radius: 8px;
-  }
   .ts-login-wordmark img {
-    width: 150px;
+    width: 200px;
   }
   .login-brand p.ts-login-caption {
     font-size: 9px;
