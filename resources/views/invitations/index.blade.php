@@ -240,11 +240,11 @@
             }
 
             jQuery(sel).select2({
-                placeholder: 'Pilih kuesioner',
+                placeholder: @json(__('Pilih kuesioner')),
                 width: '100%',
                 language: {
-                    noResults: function () { return 'Kuesioner tidak ditemukan'; },
-                    searching: function () { return 'Mencari…'; }
+                    noResults: function () { return @json(__('Kuesioner tidak ditemukan')); },
+                    searching: function () { return @json(__('Mencari…')); }
                 }
             });
         });

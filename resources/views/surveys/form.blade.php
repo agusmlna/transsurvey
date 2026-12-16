@@ -580,8 +580,7 @@
 
                     <label data-wrap="options" hidden>
                         {{ __('Pilihan jawaban') }} <small>{{ __('(satu per baris, minimal 2)') }}</small>
-                        <textarea data-f="options" rows="4" placeholder="{{ __('Email
-                        Telepon') }}"></textarea>
+                        <textarea data-f="options" rows="4" placeholder="{{ __('Email') }}&#10;{{ __('Telepon') }}"></textarea>
                     </label>
                     <label class="sw-switch" data-wrap="other" hidden>
                         <input type="checkbox" data-f="allow_other" value="1">

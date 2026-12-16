@@ -128,7 +128,7 @@ class SurveyController
             foreach (array_values($r->input('questions')) as $i => $q) {
                 $options = array_values(array_filter(array_map('trim', preg_split('/\R/', $q['options'] ?? '')), fn($x) => $x !== ''));
 
-                if (in_array($q['type'], ['choice', 'multiple'], true) && (count($options) < 2 || count($options) !== count(array_unique($options)))) throw ValidationException::withMessages(['questions' => 'Pilihan ganda memerlukan minimal dua opsi yang berbeda.']);
+                if (in_array($q['type'], ['choice', 'multiple'], true) && (count($options) < 2 || count($options) !== count(array_unique($options)))) throw ValidationException::withMessages(['questions' => __('Pilihan ganda memerlukan minimal dua opsi yang berbeda.')]);
 
 
 

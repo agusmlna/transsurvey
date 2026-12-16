@@ -650,7 +650,7 @@
 
         const btn = $('#sw-submit');
         btn.disabled = true;
-        btn.replaceChildren(make('span', 'sw-spin'), document.createTextNode(' Menyimpan…'));
+        btn.replaceChildren(make('span', 'sw-spin'), document.createTextNode(' ' + window.TransSurveyI18n.t('Menyimpan…')));
     });
 
     form.addEventListener('input', changed);
