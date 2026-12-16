@@ -50,6 +50,9 @@
                     </a>
                 @endforeach
             @endif
+            <a class="nav-item" href="{{ route('docs.api') }}" target="_blank" rel="noopener">
+                <span class="nav-icon">@include('layouts.icon', ['name' => 'code'])</span>{{ __('Dokumentasi API') }}
+            </a>
         </nav>
         <div class="ts-sidebar-footer"><span class="ts-sidebar-dot"></span> Client Satisfaction Management</div>
         <div class="profile">
