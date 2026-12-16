@@ -13,9 +13,8 @@
 </head>
 <body class="login-page">
     <section class="login-brand" aria-label="{{ __('Tentang TransSurvey') }}">
-        <a class="ts-login-logo" href="{{ route('login') }}" aria-label="TransSurvey"><img src="{{ asset('images/tcid logo.png') }}" alt="Transcosmos Indonesia" width="112" height="42" data-brand-logo></a>
         <div class="ts-login-message">
-            <h1>TransSurvey</h1><p class="ts-login-caption">Client Satisfaction Management</p>
+            <h1 class="ts-login-wordmark"><img src="{{ asset('images/logo-transsurvey.png') }}?v={{ filemtime(public_path('images/logo-transsurvey.png')) }}" alt="TransSurvey" width="720" height="151"></h1><p class="ts-login-caption">Client Satisfaction Management</p>
             <img class="ts-login-illustration" src="{{ asset('assets/survey-illustration.svg') }}" width="280" height="220" alt="" aria-hidden="true">
             <h2>{{ __('Dengarkan feedback.') }}<br>{{ __('Bangun layanan lebih baik.') }}</h2>
             <p>{{ __('Kelola survei dan pahami pengalaman klien dalam satu tempat.') }}</p>
