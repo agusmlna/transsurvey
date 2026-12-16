@@ -145,9 +145,10 @@ class CxpCsatLinkApiTest extends TestCase
         $invitation = Invitation::withoutGlobalScopes()->sole();
         $this->assertSame('sari@example.test', $invitation->recipient_email);
         $this->assertSame('6281234567890', $invitation->client->wa);
-        $this->assertNull($invitation->sent_at);
+        $this->assertNotNull($invitation->sent_at);
         $this->assertSame($response->json('url'), $invitation->surveyUrl());
 
+        // Timestamp pada jalur ini menandai link diterbitkan, bukan delivery email.
         // Jalur manual TransCXP tidak boleh mengantrekan email.
         $this->assertSame(0, EmailDelivery::withoutGlobalScopes()->count());
         Queue::assertNothingPushed();

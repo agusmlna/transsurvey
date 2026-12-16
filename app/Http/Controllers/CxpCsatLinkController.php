@@ -237,7 +237,7 @@ class CxpCsatLinkController
             'url' => $invitation->surveyUrl(),
             'result_url' => null,
             'expires_at' => $invitation->expires_at?->toIso8601String(),
-            // Waktu tombol meminta link, bukan bukti pesan berhasil terkirim.
+            // Link issuance time, not proof that CXP delivered the message.
             'requested_at' => now()->toIso8601String(),
             'created' => $result['created'],
             'channel' => $invitation->csatChannel(),
