@@ -614,7 +614,7 @@
 
 .csat-channel-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -651,6 +651,24 @@
   opacity: 0.6;
   background: #fafbfc;
   cursor: not-allowed;
+}
+
+.csat-channel-card.is-disabled:hover {
+  border-color: #e3e9e8;
+  background: #fafbfc;
+}
+
+.csat-channel-soon {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef1f4;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--muted);
+  vertical-align: middle;
 }
 
 .csat-channel-card input {

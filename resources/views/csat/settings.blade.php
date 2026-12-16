@@ -251,6 +251,19 @@
                                             </span>
                                         </label>
                                     @endforeach
+                                    {{-- Live Chat (EasyChat) belum tersedia per project: tampil sebagai pratinjau saja.
+                                         Sengaja tanpa atribut name dan dikunci (data-csat-locked) agar tidak pernah
+                                         ikut terkirim maupun diaktifkan ulang oleh syncModeState(). --}}
+                                    <label class="csat-channel-card is-disabled" title="{{ __('Live Chat belum tersedia untuk workspace ini.') }}">
+                                        <input type="checkbox" value="easychat" disabled data-csat-locked="1" aria-describedby="csat-channel-easychat-note">
+                                        <span class="csat-channel-copy">
+                                            <strong>
+                                                {{ __('Live Chat (EasyChat)') }}
+                                                <span class="csat-channel-soon">{{ __('Segera hadir') }}</span>
+                                            </strong>
+                                            <small id="csat-channel-easychat-note">{{ __('Tautan dikirim lewat Live Chat TransCXP. Belum tersedia untuk workspace ini.') }}</small>
+                                        </span>
+                                    </label>
                                 </fieldset>
                                 @error('auto_channels')
                                     <small class="form-error">{{ $message }}</small>
