@@ -102,14 +102,17 @@ selalu menampilkan baseline.
 ## 3. Routing kanal dan WhatsApp
 
 Kanal dipilih dari kolom `source` tiket. Perbandingan tidak peka huruf
-besar/kecil, spasi, garis bawah, atau tanda hubung (`Google_business` sama
-dengan `Google Business`).
+besar/kecil, dan spasi, garis bawah, serta tanda hubung dianggap sama
+(`Google_business` sama dengan `Google Business`). Pemisah tetap dihitung:
+`Livechat` berbeda dengan `Live Chat`, jadi tambahkan ejaan lain ke daftar env
+bila TransCXP memakainya.
 
 | Source | Perilaku |
 | --- | --- |
 | `WhatsApp` | Kirim WhatsApp bila nomor valid **dan** workspace punya akun WA; kalau tidak, fallback email; kalau email juga tidak ada, dilewati |
 | `Email` | Email TransSurvey; tanpa email dilewati |
-| `Instagram`, `Facebook`, `Google_business`, `Twitter`, `Livechat`, `TikTok` | Email bila ada; tanpa email dilewati (tidak memakai WhatsApp) |
+| `Instagram`, `Facebook`, `Google_business`, `Twitter`, `TikTok` | Email bila ada; tanpa email dilewati (tidak memakai WhatsApp) |
+| `Livechat`, `EasyChat` | Kanal **EasyChat**: perilaku kirim sama dengan baris di atas (email bila ada, tanpa email dilewati, tidak pernah WhatsApp), tetapi dicatat dan ditampilkan sebagai `EasyChat`. Diatur lewat `CXP_CSAT_EASYCHAT_SOURCES`. Customer livechat tanpa email hanya bisa menerima CSAT lewat tombol CSAT di TransCXP (`POST /api/cxp/csat-links`). |
 | `Call`, `Outbound Call`, `WAG`, `Whatsapp Call`, `Whatsapp Call Outbound` | Dilewati sepenuhnya |
 | Source lain / kosong | Ikut `CXP_CSAT_DEFAULT_CHANNEL` (default `email`) |
 
@@ -305,6 +308,9 @@ CXP_CSAT_MAX_PAGES=0
 CXP_CSAT_WA_SOURCES=WhatsApp
 CXP_CSAT_EMAIL_SOURCES=Email
 CXP_CSAT_EMAIL_FALLBACK_SOURCES="Instagram,Facebook,Google_business,Twitter,Livechat,TikTok"
+# Source yang dicatat sebagai kanal EasyChat (livechat). Selalu berperilaku
+# seperti EMAIL_FALLBACK walaupun tidak tercantum di daftar di atas.
+CXP_CSAT_EASYCHAT_SOURCES="Livechat,EasyChat"
 CXP_CSAT_SKIP_SOURCES="Call,Outbound Call,WAG,Whatsapp Call,Whatsapp Call Outbound"
 CXP_CSAT_DEFAULT_CHANNEL=email
 

@@ -108,7 +108,8 @@ membangun dua kontrak.
 | `ticket.id_ticket` | Tidak | Alternatif paling eksplisit untuk nomor tiket; diprioritaskan di atas `ticket.id`. |
 | `ticket.ticket_number` / `ticket.number` | Tidak | Alias lain yang juga diterima dan diprioritaskan di atas `ticket.id`. |
 | `ticket.status` | Tidak | Status tiket, mis. `Close`. |
-| `ticket.channel` | Tidak | Kanal tiket, mis. `whatsapp`. |
+| `ticket.channel` | Tidak | Kanal tiket = isi kolom `source` tiket TransCXP, mis. `WhatsApp`, `Email`, `Livechat`. Huruf besar/kecil tidak berpengaruh. |
+| `ticket.source` | Tidak | Cadangan untuk `ticket.channel` dengan nama kolom asli TransCXP. Hanya dibaca bila `ticket.channel` kosong atau tidak dikirim; nilai yang tidak valid diabaikan (tidak ditolak). |
 | `ticket.agent.id` | Tidak | ID agent penangani; tampil di Kirim CSAT / detail hasil. |
 | `ticket.agent.name` | Tidak | Nama agent penangani. |
 | `ticket.agent.email` | Tidak | Email agent; harus valid bila diisi. |
@@ -138,6 +139,11 @@ Aturan:
 - Kalau `customer.email` ada, email itu menjadi identitas client. Kalau tidak
   ada, nomor WA menjadi identitas. Kalau keduanya tidak ada, client baru dibuat
   dari nama (tidak bisa digabung antar tiket).
+- Isi `ticket.channel` dengan nilai kolom `source` tiket apa adanya (contoh
+  tiket livechat: `"channel": "Livechat"`). Kalau integrasi lebih mudah
+  mengirim nama kolom aslinya, `ticket.source` juga diterima. Bila keduanya
+  dikirim, `ticket.channel` yang dipakai. Tanpa keduanya tautan tetap dibuat,
+  tetapi kanal dicatat sebagai `email`.
 - `project.code` **tidak** membuat workspace baru. Kode yang belum terdaftar
   ditolak `404`.
 - Workspace harus punya template CSAT aktif sebagai default.
@@ -158,10 +164,12 @@ Tautan baru (`201 Created`):
   "result_url": null,
   "expires_at": "2026-11-19T11:26:51+07:00",
   "created": true,
+  "channel": "whatsapp",
   "message": {
     "type": "chat",
     "subject": "Survei Kepuasan – Tiket 075750 / Satisfaction Survey – Ticket 075750",
     "text": "Dear Testing Agus,\n\nThank you for contacting us...\nSurvey link: http://10.0.24.118/s/9f2c...",
+    "html": "<p>Dear Testing Agus,</p>...",
     "customer_name": "Testing Agus",
     "ticket_id": "075750",
     "survey_url": "http://10.0.24.118/s/9f2c..."
@@ -184,7 +192,8 @@ lagi memberi tautan form:
   "url": null,
   "result_url": "http://10.0.24.118/cxp/launch?code=...&redirect=responses.show&response=42",
   "expires_in": 120,
-  "created": false
+  "created": false,
+  "channel": "whatsapp"
 }
 ```
 
@@ -201,8 +210,12 @@ lalu mengarahkan ke `/responses/42`. Kode kedaluwarsa sesuai
 | `expires_in` | Umur `result_url` dalam detik. Hanya ada kalau `completed`. |
 | `expires_at` | Masa berlaku tautan form. `null` = tanpa batas (pengaturan workspace). |
 | `created` | `true` kalau undangan baru dibuat, `false` kalau dipakai ulang. |
-| `channel` | Kanal yang dicatat TransSurvey: `whatsapp`, `email`, atau `easychat`. Hanya informasi; tidak perlu dikirim balik. |
-| `message` | Ada saat `available`. Berisi wording CSAT yang sudah dirender dari template CSAT default workspace: `type` (`chat`), `subject`, `text` (plain text, siap dipakai di chat TransCXP), `customer_name`, `ticket_id`, `survey_url`. |
+| `channel` | Kanal yang dicatat TransSurvey: `whatsapp`, `email`, atau `easychat`. Ada di balasan `available` maupun `completed`. Hanya informasi; tidak perlu dikirim balik. |
+| `message` | Ada saat `available`. Berisi wording CSAT yang sudah dirender dari template CSAT default workspace: `type` (`chat`), `subject`, `text` (plain text, siap dipakai di chat TransCXP), `html` (versi HTML dari wording email), `customer_name`, `ticket_id`, `survey_url`. |
+
+Klien sebaiknya **mengabaikan field yang tidak dikenal**. TransSurvey bisa
+menambah field baru di balasan tanpa mengubah atau menghapus field yang sudah
+ada, seperti `channel` pada balasan `completed`.
 
 Wording `message.text` mengikuti source tiket, sama seperti autosend:
 
@@ -211,8 +224,9 @@ Wording `message.text` mengikuti source tiket, sama seperti autosend:
   `{{1}}` atau `{{nama}}` sudah diisi.
 - Source lain (`Email`, `Instagram`, `Facebook`, `chat`, dan sebagainya) →
   memakai wording template email, karena pengirimannya lewat email.
-- Source **EasyChat / Livechat** (`ticket.channel` = `Livechat` atau `EasyChat`,
-  huruf besar/kecil tidak berpengaruh) → dicatat sebagai kanal **EasyChat**,
+- Source **EasyChat / Livechat** (`ticket.channel` atau `ticket.source` =
+  `Livechat` atau `EasyChat`, huruf besar/kecil tidak berpengaruh; TransCXP saat
+  ini menyimpan `Livechat`) → dicatat sebagai kanal **EasyChat**,
   `message.text` memakai wording template email (teks biasa, siap ditempel di
   jendela chat). Customer tanpa email tetap mendapat tautan; TransCXP yang
   mengirimkannya ke chat. Pada autosend, tiket EasyChat hanya dikirim lewat
@@ -310,6 +324,35 @@ Kalau `customer` hanya berisi nama (tanpa email dan WA), tautan tetap dibuat,
 tetapi setiap tiket akan membuat client baru — tidak ada kunci untuk
 menggabungkan customer yang sama.
 
+## 6c. Contoh tiket livechat (EasyChat)
+
+Contoh dari tiket livechat TransCXP (kolom `source` = `Livechat`). Customer
+livechat sering tidak punya email; tautan tetap dibuat dan TransCXP yang
+menempelkannya ke jendela chat.
+
+```sh
+curl -sS -X POST "http://10.0.24.118/api/cxp/csat-links" \
+  -H "Authorization: Bearer $TRANSSURVEY_CXP_LAUNCH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "user":    {"id":"5","name":"Agent A","email":"agent@email.com"},
+    "project": {"code":"1","name":"Project 1"},
+    "ticket": {
+      "id":"773355",
+      "status":"Close",
+      "channel":"Livechat",
+      "customer": {
+        "name":"Customer A"
+      }
+    }
+  }'
+```
+
+Balasan `201` dengan `"channel": "easychat"`, `url`, dan `message.text` berisi
+wording template email (teks biasa). `"source":"Livechat"` di tempat
+`"channel"` memberi hasil yang sama.
+
 ---
 
 ## 7. Hubungan dengan autosend
@@ -368,3 +411,18 @@ yang sama dengan `project.code` pada token/kode. Akun SSO dibuat dengan role
    `name`): harus tetap `201` dan `url` bisa dibuka.
 8. Kirim tiket tanpa email, tanpa WA, dan tanpa nama: harus `422
    invalid_claim`.
+9. Kirim tiket livechat (`"channel":"Livechat"`, lihat 6c): harus `201` dan
+   `channel: easychat`. Ulangi dengan `"source":"Livechat"` menggantikan
+   `"channel"`: hasilnya sama.
+
+---
+
+## Riwayat perubahan
+
+Semua perubahan di bawah **kompatibel dengan integrasi yang sudah berjalan**:
+tidak ada field yang diganti nama, dihapus, atau berubah arti.
+
+| Tanggal | Perubahan |
+| --- | --- |
+| 15 Des 2026 | Kanal **EasyChat (livechat)**: tiket `Livechat`/`EasyChat` dicatat sebagai `easychat`. Balasan `available` mendapat field baru `channel`. |
+| 16 Des 2026 | `ticket.source` diterima sebagai cadangan bila `ticket.channel` kosong (`ticket.channel` tetap diprioritaskan). Balasan `completed` juga mendapat field `channel`. Dokumentasi `message.html` dilengkapi. |
