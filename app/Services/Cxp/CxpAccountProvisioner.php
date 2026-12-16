@@ -155,6 +155,12 @@ class CxpAccountProvisioner
         ], 100);
         $ticketStatus = $this->claim($payload, 'ticket.status', 100);
         $channel = $this->claim($payload, 'ticket.channel', 100);
+        if ($channel === '') {
+            // Cadangan: di database TransCXP kanal tiket disimpan di kolom `source`
+            // (mis. "Livechat"). Hanya dibaca bila ticket.channel kosong, jadi
+            // integrasi yang sudah mengirim ticket.channel tidak berubah perilaku.
+            $channel = $this->optionalClaim($payload, 'ticket.source', 100);
+        }
 
         $customerId = $this->claim($payload, 'customer.id', 191);
         $customerEmail = mb_strtolower($this->claim($payload, 'customer.email', 255));
@@ -253,6 +259,20 @@ class CxpAccountProvisioner
         }
 
         return '';
+    }
+
+    /**
+     * Seperti claim(), tetapi nilai yang tidak valid diabaikan (dianggap kosong)
+     * alih-alih menolak request. Dipakai untuk field cadangan agar payload lama
+     * yang kebetulan membawa field tersebut dalam format lain tidak ikut gagal.
+     */
+    private function optionalClaim(array $payload, string $path, int $max): string
+    {
+        try {
+            return $this->claim($payload, $path, $max);
+        } catch (CxpSsoException) {
+            return '';
+        }
     }
 
     /**

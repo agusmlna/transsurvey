@@ -187,6 +187,7 @@ class CxpCsatLinkController
                 'result_url' => $resultUrl,
                 'expires_in' => $issued['ttl'],
                 'created' => false,
+                'channel' => $invitation->csatChannel(),
             ])->header('Cache-Control', 'no-store');
         }
 

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Invitation, Survey, User, Workspace};
+use App\Models\{Invitation, Survey, SurveyResponse, User, Workspace};
 use App\Services\Csat\CsatChannelRouter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\{Cache, Queue};
@@ -134,5 +134,69 @@ class CsatEasyChatChannelTest extends TestCase
         $second['ticket']['id'] = '773356';
         $this->postJson('/api/cxp/csat-links', $second, ['Authorization' => 'Bearer test-link-key'])
             ->assertCreated()->assertJsonPath('channel', 'whatsapp');
+    }
+
+    public function test_link_api_reads_ticket_source_when_channel_is_missing(): void
+    {
+        // Kolom asli TransCXP bernama `source` (lihat ekspor tiket livechat).
+        $payload = $this->payload('Livechat');
+        unset($payload['ticket']['channel']);
+        $payload['ticket']['source'] = 'Livechat';
+
+        $this->postJson('/api/cxp/csat-links', $payload, ['Authorization' => 'Bearer test-link-key'])
+            ->assertCreated()
+            ->assertJsonPath('channel', 'easychat');
+
+        $this->assertSame('Livechat', Invitation::where('ticket_id', '773355')->sole()->channel);
+    }
+
+    public function test_ticket_channel_still_wins_over_ticket_source(): void
+    {
+        // Integrasi lama yang sudah mengirim ticket.channel tidak boleh berubah perilaku.
+        $payload = $this->payload('WhatsApp');
+        $payload['ticket']['source'] = 'Livechat';
+
+        $this->postJson('/api/cxp/csat-links', $payload, ['Authorization' => 'Bearer test-link-key'])
+            ->assertCreated()
+            ->assertJsonPath('channel', 'whatsapp');
+
+        $this->assertSame('WhatsApp', Invitation::where('ticket_id', '773355')->sole()->channel);
+    }
+
+    public function test_invalid_ticket_source_is_ignored_instead_of_rejected(): void
+    {
+        // Field cadangan yang formatnya aneh tidak boleh membuat request lama gagal.
+        foreach ([['id' => 9, 'name' => 'Livechat'], str_repeat('x', 150)] as $i => $source) {
+            $payload = $this->payload('Email');
+            unset($payload['ticket']['channel']);
+            $payload['ticket']['id'] = (string) (880000 + $i);
+            $payload['ticket']['source'] = $source;
+
+            $this->postJson('/api/cxp/csat-links', $payload, ['Authorization' => 'Bearer test-link-key'])
+                ->assertCreated()
+                ->assertJsonPath('channel', 'email');
+        }
+    }
+
+    public function test_completed_response_also_reports_channel(): void
+    {
+        $this->postJson('/api/cxp/csat-links', $this->payload('Livechat'), ['Authorization' => 'Bearer test-link-key'])
+            ->assertCreated();
+
+        $invitation = Invitation::where('ticket_id', '773355')->sole();
+        $invitation->forceFill(['completed_at' => now()])->save();
+        SurveyResponse::create([
+            'invitation_id' => $invitation->id,
+            'survey_id' => $invitation->survey_id,
+            'client_id' => $invitation->client_id,
+            'score' => 5,
+            'submitted_at' => now(),
+        ]);
+
+        $this->postJson('/api/cxp/csat-links', $this->payload('Livechat'), ['Authorization' => 'Bearer test-link-key'])
+            ->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('url', null)
+            ->assertJsonPath('channel', 'easychat');
     }
 }

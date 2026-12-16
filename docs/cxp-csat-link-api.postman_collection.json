@@ -17,6 +17,10 @@
     {
       "key": "ticket_id",
       "value": "075750"
+    },
+    {
+      "key": "livechat_ticket_id",
+      "value": "773355"
     }
   ],
   "item": [
@@ -141,6 +145,47 @@
           ]
         },
         "description": "Harus balas 404 dengan reason workspace_not_found. Endpoint ini tidak pernah membuat workspace baru."
+      }
+    },
+    {
+      "name": "4. Tiket livechat (EasyChat), customer tanpa email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{api_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"id\": \"5\",\n    \"name\": \"Agent A\",\n    \"email\": \"agent@email.com\"\n  },\n  \"project\": {\n    \"code\": \"6\",\n    \"name\": \"DIPOOPL\"\n  },\n  \"ticket\": {\n    \"id\": \"{{livechat_ticket_id}}\",\n    \"status\": \"Close\",\n    \"channel\": \"Livechat\",\n    \"customer\": {\n      \"name\": \"Customer Livechat\"\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/cxp/csat-links",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "cxp",
+            "csat-links"
+          ]
+        },
+        "description": "Isi ticket.channel dengan kolom source tiket TransCXP (Livechat). Harus balas 201 dengan channel=easychat, url, dan message.text (wording email, teks biasa) yang ditempel TransCXP ke jendela chat. Customer tanpa email tetap mendapat tautan. Mengganti \"channel\" dengan \"source\" memberi hasil yang sama; bila keduanya dikirim, channel yang dipakai."
       }
     }
   ]
