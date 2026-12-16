@@ -61,6 +61,18 @@ class CxpCsatLinkController
             return $this->error($e->getMessage(), $e->reason, $e->status >= 500 ? 500 : 422);
         }
 
+        // Catat ketersediaan klaim agent saja untuk diagnosis integrasi. Jangan
+        // log nilai identitas atau payload customer/token.
+        $rawTicket = $payload['ticket'] ?? [];
+        $rawAgent = is_array($rawTicket) ? ($rawTicket['agent'] ?? []) : [];
+        $rawAgent = is_array($rawAgent) ? $rawAgent : [];
+        Log::info('CXP CSAT agent claim diagnostics', [
+            'agent_object_present' => is_array($rawTicket) && array_key_exists('agent', $rawTicket),
+            'agent_id_present' => (string) ($rawAgent['id'] ?? $rawTicket['agent_id'] ?? '') !== '',
+            'agent_name_present' => (string) ($rawAgent['name'] ?? $rawTicket['agent_name'] ?? '') !== '',
+            'agent_email_present' => (string) ($rawAgent['email'] ?? $rawTicket['agent_email'] ?? '') !== '',
+        ]);
+
         // Jangan pernah membuat workspace dari endpoint ini: kode project yang
         // salah harus gagal, bukan diam-diam membuat workspace baru.
         $workspace = Workspace::query()
@@ -225,6 +237,8 @@ class CxpCsatLinkController
             'url' => $invitation->surveyUrl(),
             'result_url' => null,
             'expires_at' => $invitation->expires_at?->toIso8601String(),
+            // Waktu tombol meminta link, bukan bukti pesan berhasil terkirim.
+            'requested_at' => now()->toIso8601String(),
             'created' => $result['created'],
             'channel' => $invitation->csatChannel(),
             'message' => $message,

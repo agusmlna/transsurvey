@@ -223,13 +223,13 @@ curl -sS -X POST "$TRANSSURVEY_URL/api/cxp/csat-links" \
                     <div class="ad-route"><span class="ad-method post">POST</span><code>/api/cxp/csat-links</code><button class="ad-copy" type="button" data-copy-text="{{ $base }}/api/cxp/csat-links"><span>Salin URL</span></button></div>
                     <div class="ad-meta"><span class="ad-pill">Auth <b>API key</b></span><span class="ad-pill">Rate limit <b>60/menit per IP</b></span><span class="ad-pill">Mengirim email? <b>Tidak</b></span></div>
                 </div>
-                <p>TransCXP meminta tautan survei CSAT untuk satu tiket, lalu <strong>mengirimkannya sendiri</strong> ke customer (chat, WhatsApp, dsb). TransSurvey tidak mengirim email atau WhatsApp lewat endpoint ini. Kalau customer sudah mengisi survei, balasan berisi tautan ke halaman hasil.</p>
+                <p>TransCXP meminta tautan survei CSAT untuk satu tiket, lalu <strong>mengirimkannya sendiri</strong> ke customer (chat, WhatsApp, email, dsb). TransSurvey tidak mengirim pesan lewat endpoint ini. Untuk email berformat HTML, gunakan <code>message.subject</code> dan <code>message.html</code>; gunakan <code>message.text</code> sebagai versi teks biasa. <code>requested_at</code> adalah waktu link diminta, bukan konfirmasi pesan terkirim. Kalau customer sudah mengisi survei, balasan berisi tautan ke halaman hasil.</p>
                 <div class="ad-flow" aria-label="Alur">
                     <div class="ad-flow-step"><small>1 · TransCXP</small>Agent menekan tombol CSAT pada tiket</div>
                     <div class="ad-flow-arrow">→</div>
                     <div class="ad-flow-step"><small>2 · API</small><code>POST /api/cxp/csat-links</code></div>
                     <div class="ad-flow-arrow">→</div>
-                    <div class="ad-flow-step"><small>3a · available</small>Kirim <code>message.text</code> / <code>url</code> ke customer</div>
+                    <div class="ad-flow-step"><small>3a · available</small>Kirim <code>message.subject</code> + <code>message.html</code> (atau <code>message.text</code>) ke customer</div>
                     <div class="ad-flow-step"><small>3b · completed</small>Buka <code>result_url</code> untuk melihat hasil</div>
                 </div>
 

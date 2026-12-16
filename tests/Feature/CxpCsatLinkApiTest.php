@@ -137,7 +137,7 @@ class CxpCsatLinkApiTest extends TestCase
             ->assertJsonPath('project', '6')
             ->assertJsonPath('ticket_id', '075750')
             ->assertJsonPath('created', true)
-            ->assertJsonStructure(['project', 'ticket_id', 'survey_id', 'url', 'expires_at', 'created']);
+            ->assertJsonStructure(['project', 'ticket_id', 'survey_id', 'url', 'expires_at', 'requested_at', 'created']);
 
         $this->assertStringContainsString('/s/', (string) $response->json('url'));
         $this->assertNotNull($response->json('expires_at'));
