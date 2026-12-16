@@ -810,5 +810,9 @@
   "Satu baris mewakili satu undangan CSAT. Sudah diisi berarti customer telah mengirim jawaban; belum diisi berarti tautan sudah dikirim tetapi belum dijawab.": "One row represents one CSAT invitation. Completed means the customer submitted answers; not completed means the link was sent but has not been answered.",
   "Belum ada undangan CSAT yang sesuai dengan filter laporan ini.": "No CSAT invitations match this report filter.",
   "Waktu kirim (WIB)": "Sent at (WIB)",
-  "Waktu isi (WIB)": "Completed at (WIB)"
+  "Waktu isi (WIB)": "Completed at (WIB)",
+  "Live Chat (EasyChat)": "Live Chat (EasyChat)",
+  "Segera hadir": "Coming soon",
+  "Live Chat belum tersedia untuk workspace ini.": "Live Chat is not available for this workspace yet.",
+  "Tautan dikirim lewat Live Chat TransCXP. Belum tersedia untuk workspace ini.": "Link is sent through TransCXP Live Chat. Not available for this workspace yet."
 }
