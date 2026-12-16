@@ -34,6 +34,15 @@ Route::get('/cxp/launch', CxpLaunchController::class)
 
 /*
 |--------------------------------------------------------------------------
+| Dokumentasi API (publik)
+|--------------------------------------------------------------------------
+| Halaman baca-saja tentang cara memakai API TransSurvey. Bisa dibuka tanpa
+| login maupun saat sudah login. Tidak memuat API key atau rahasia apa pun.
+*/
+Route::view('/docs/api', 'docs.api')->name('docs.api');
+
+/*
+|--------------------------------------------------------------------------
 | Guest Routes
 |--------------------------------------------------------------------------
 */

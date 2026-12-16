@@ -42,5 +42,8 @@
 @case('close')
 <path d="m6 6 12 12M18 6 6 18"/>
 @break
+@case('code')
+<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>
+@break
 @endswitch
 </svg>

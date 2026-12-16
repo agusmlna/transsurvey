@@ -36,6 +36,7 @@
                 <button type="submit" class="btn primary full">Login</button>
             </form>
             <p class="footnote"><strong>{{ __('Lupa password atau belum punya akun?') }}</strong><br>{{ __('Hubungi administrator aplikasi.') }}</p>
+            <p class="footnote"><a href="{{ route('docs.api') }}">{{ __('Dokumentasi API untuk developer') }} →</a></p>
         </div>
     </main>
 </body>
